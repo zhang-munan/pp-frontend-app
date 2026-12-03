@@ -1,13 +1,20 @@
 <template>
 	<view class="health-record-icon" :class="[icon.tone, { round }]" aria-hidden="true">
-		<image v-if="icon.art" class="record-symbol" :src="asset('timeline/' + icon.name + '.svg')" mode="aspectFit" />
+		<image
+			v-if="icon.art"
+			:key="icon.name"
+			class="record-symbol"
+			:src="artSrc"
+			mode="aspectFit"
+			@error="failedArt = icon.name"
+		/>
 		<MIcon v-else :name="icon.name" :size="24" />
 	</view>
 </template>
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import MIcon from "./MIcon.uvue";
-import { asset } from "@/composables/maoyu";
+import { asset } from "@/utils/assets";
 
 type RecordIcon = { name: string; tone: string; art?: boolean };
 const ICONS: Record<number, RecordIcon> = {
@@ -25,6 +32,12 @@ const props = defineProps<{ type: number; hasPhoto?: boolean; photoFilter?: bool
 const icon = computed(() => {
 	if (props.hasPhoto && (props.photoFilter || props.type === 5)) return PHOTO_ICON;
 	return ICONS[props.type] || DEFAULT_ICON;
+});
+const failedArt = ref("");
+const artSrc = computed(() => {
+	const name = icon.value.name;
+	const file = "timeline/" + name + ".png";
+	return failedArt.value === name ? "/static/maoyu/" + file : asset(file);
 });
 </script>
 <style scoped>

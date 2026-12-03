@@ -35,7 +35,7 @@
 			</view>
 
 			<view v-if="error" class="m-error" @tap="reload">{{ error }} · 点击重试</view>
-			<view v-if="!error && !list.length && !loading" class="m-card m-empty">
+			<view v-if="!error && !list.length && !loading" class="m-card m-empty timeline-empty">
 				<image :src="asset('cat-leaves.png')" mode="aspectFit" />
 				<view class="m-sub">还没有{{ kind === "photo" ? "照片" : "记录" }}，从今天开始记下陪伴</view>
 			</view>
@@ -224,6 +224,13 @@ onReachBottom(loadMore);
 	padding-top: 68px;
 }
 .with-record-footer { padding-bottom: 50px; }
+/* #ifdef MP-WEIXIN */
+.timeline-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+/* #endif */
 .readonly-note { margin-bottom: 10px; }
 .memory {
 	position: relative;
