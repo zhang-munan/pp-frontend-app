@@ -413,6 +413,10 @@ onShow(() => {
 .summary-text {
 	font-size: 14px;
 	font-weight: 650;
+	/* #ifdef MP-WEIXIN */
+	flex-direction: row;
+	align-items: center;
+	/* #endif */
 }
 .sum-number {
 	margin: 0 6px;

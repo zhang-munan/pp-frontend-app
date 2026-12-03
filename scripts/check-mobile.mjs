@@ -45,5 +45,17 @@ const routes = [
 for (const route of routes)
 	if (!fs.existsSync(path.join(root, route + ".uvue")))
 		errors.push({ file: route, error: "Missing route component" });
+
+for (const directory of ["maoyu", "tabbar"]) {
+	const source = path.join(root, "static", directory);
+	for (const svg of fs.readdirSync(source, { recursive: true }).filter((name) => name.endsWith(".svg"))) {
+		const folder = directory === "tabbar" || svg.startsWith("timeline" + path.sep) ? directory : "mp-icons";
+		const png = path.join("static", folder, svg.replace(/\.svg$/, ".png"));
+		if (!fs.existsSync(path.join(root, png))) {
+			errors.push({ file: png, error: "Missing WeChat icon for " + svg });
+		}
+	}
+}
+
 console.log(JSON.stringify({ components: files.length, routes: routes.length, errors }, null, 2));
 if (errors.length) process.exitCode = 1;

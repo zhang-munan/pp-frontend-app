@@ -232,7 +232,7 @@
 					:disabled="sending || (!question.trim() && !localImage)"
 					@tap="send()"
 				>
-					<image class="send-icon" :src="asset('care-design/send.svg')" />
+					<image class="send-icon" :src="asset('care-design/send.svg')" mode="aspectFit" />
 				</button>
 			</view>
 			<view class="m-note assistant-disclaimer">{{

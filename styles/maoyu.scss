@@ -277,6 +277,9 @@ button::after,
 .m-empty {
 	text-align: center;
 	padding: 32px 15px;
+	/* #ifdef MP-WEIXIN */
+	align-items: center;
+	/* #endif */
 }
 .m-empty image {
 	width: 145px;

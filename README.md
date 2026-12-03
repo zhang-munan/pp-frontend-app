@@ -32,6 +32,8 @@ pnpm install --frozen-lockfile --prod=false
 
 手机端插图和 `static/maoyu/icons` 下的 `MIcon` 图标由 `utils/assets.ts` 统一解析。`VITE_APP_OSS_ON=on` 时使用配置的 OSS 域名和版本目录，设为 `off` 时读取本地 `static/maoyu`。`static/tabbar` 下的图标始终随包加载，不进入 OSS 上传目录。
 
+微信小程序读取随包发布的 PNG 图标。新增 SVG 图标时，在 `static/mp-icons` 下保留同样的相对路径并提供同名 PNG，底部导航的 PNG 放在 `static/tabbar`。运行 `npm run check:mobile` 检查图标是否齐全。
+
 1. 运行 `node scripts/mobile-illustrations.mjs stage`，待上传文件会生成在项目内的 `unpackage/oss-upload/<版本号>/`。素材相同时重复运行会输出到同一个目录。
 2. 将该目录**里面的文件和子目录**上传到 `bnsck-static` 桶中 `stage` 输出的 `suggestedPrefix`。例如首页插图和返回图标的对象键分别为 `<suggestedPrefix>/ui-audit/guest-hero.webp` 和 `<suggestedPrefix>/icons/back-green.svg`。
 3. 确认对象可以通过 HTTPS 匿名读取。H5 画布导出需要 OSS 允许 H5 站点跨域读取图片，小程序下载需要配置对应的下载域名。

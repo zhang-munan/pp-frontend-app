@@ -155,6 +155,7 @@
 							<image
 								v-if="i === 0 || i === 2 || i === 4"
 								class="location-icon"
+								mode="aspectFit"
 								:src="
 									asset(
 										'plant-profile/' +
@@ -257,6 +258,7 @@
 						<image
 							class="location-icon"
 							:src="asset('plant-profile/none-muted.svg')"
+							mode="aspectFit"
 						/><text>还没有</text></button
 					><picker
 						class="water-date-picker"

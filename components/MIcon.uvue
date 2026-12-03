@@ -18,6 +18,6 @@ const src = computed(() => {
 	const { name, color } = props;
 	const filename = name + "-" + color + ".svg";
 	const isTabbarAsset = tabbarIcons.includes(name) && (color === "green" || color === "muted");
-	return isTabbarAsset ? "/static/tabbar/" + filename : asset("icons/" + filename);
+	return isTabbarAsset ? asset(filename, "tabbar") : asset("icons/" + filename);
 });
 </script>
