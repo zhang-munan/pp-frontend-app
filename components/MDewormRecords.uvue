@@ -1,0 +1,349 @@
+<template>
+	<MDewormPet v-if="pet" :pet="pet" />
+
+	<view class="deworm-reminders">
+		<view v-for="reminder in reminders" :key="reminder.kind" class="deworm-reminder">
+			<view class="reminder-main">
+				<view class="reminder-icon"><MIcon :name="reminder.icon" :size="28" /></view>
+				<view class="m-grow">
+					<view class="reminder-name">{{ reminder.kind }}驱虫</view>
+					<view class="reminder-caption">下次</view>
+					<view class="reminder-date" :class="{ 'reminder-unset': !reminder.nextDate }">
+						{{ reminder.nextDate || "未安排" }}
+					</view>
+				</view>
+			</view>
+			<view class="reminder-pill" :class="{ 'reminder-off': !reminder.enabled }">
+				<MIcon name="bell" :color="reminder.enabled ? 'amber' : 'muted'" :size="15" />
+				{{ reminder.label }}
+			</view>
+		</view>
+	</view>
+
+	<view class="deworm-title">历史记录</view>
+	<view v-if="loading && !records.length" class="m-note">正在加载…</view>
+	<view v-else-if="!records.length" class="deworm-empty">暂无驱虫记录</view>
+	<view v-for="(record, index) in records" :key="record.id" class="deworm-entry">
+		<view v-if="index < records.length - 1" class="deworm-entry-line" />
+		<view class="deworm-entry-dot" />
+		<view class="deworm-entry-card">
+			<button
+				class="m-plain deworm-entry-main"
+				:aria-label="(expanded === record.id ? '收起' : '展开') + record.itemName"
+				:aria-expanded="expanded === record.id"
+				@tap="expanded = expanded === record.id ? 0 : record.id"
+			>
+				<view class="entry-meta">
+					<view class="entry-date">{{ record.occurDate }}</view>
+					<view class="entry-type">{{ record.subType ? record.subType + "驱虫" : "驱虫" }}</view>
+				</view>
+				<view class="entry-name">{{ record.itemName }}</view>
+				<view class="entry-badge">
+					<view class="entry-check"><MIcon name="check" color="white" :size="11" /></view>
+					<text>已记录</text>
+				</view>
+			</button>
+			<view v-if="expanded === record.id" class="deworm-entry-details">
+				<view v-if="record.dosage">用量：{{ record.dosage }}</view>
+				<view v-if="record.nextDate && !record.closed">下次驱虫：{{ record.nextDate }}</view>
+				<view>{{ record.remark || "暂无备注" }}</view>
+				<view v-if="record.photos?.length" class="deworm-entry-photos">
+					<image v-for="(url, i) in record.photos" :key="url" :src="url" mode="aspectFill" @tap="preview(record.photos, i)" />
+				</view>
+				<view v-if="record.id > 0" class="m-row deworm-edit-actions">
+					<button class="m-button small outline" @tap="emit('edit', record)">编辑</button>
+					<button class="m-button small soft" @tap="emit('remove', record)">删除</button>
+				</view>
+			</view>
+		</view>
+	</view>
+
+	<view class="deworm-footer">
+		<view class="deworm-footer-note"><text class="info-icon">i</text>用量以兽医指导或产品说明为准</view>
+		<button class="m-button deworm-add" @tap="emit('add')">
+			<MIcon name="plus" color="white" :size="21" />记录驱虫
+		</button>
+	</view>
+</template>
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import type { PetInfo, PetHealth } from "@/api/pet";
+import MDewormPet from "./MDewormPet.uvue";
+import MIcon from "./MIcon.uvue";
+
+const props = defineProps<{ pet?: PetInfo; records: PetHealth[]; loading: boolean }>();
+const emit = defineEmits<{ add: []; edit: [record: PetHealth]; remove: [record: PetHealth] }>();
+const expanded = ref(0);
+watch(() => props.records, (records) => {
+	if (!records.some((record) => record.id === expanded.value)) expanded.value = 0;
+});
+
+const reminders = computed(() => [
+	{ kind: "体外", icon: "deworm-external" },
+	{ kind: "体内", icon: "deworm-internal" }
+].map((item) => {
+	const record = props.records.find((r) => r.subType === item.kind && !r.closed && r.nextDate);
+	const enabled = !!record && record.remind !== 0;
+	return {
+		...item,
+		nextDate: record?.nextDate,
+		enabled,
+		label: enabled ? "记得按时驱虫哦" : record ? "提醒已关闭" : "暂无提醒"
+	};
+}));
+
+function preview(urls: string[], current: number) {
+	uni.previewImage({ urls, current });
+}
+</script>
+<style scoped>
+.deworm-reminders {
+	display: flex;
+	flex-direction: row;
+	gap: 12px;
+	margin-top: 13px;
+}
+.deworm-reminder {
+	flex: 1;
+	min-width: 0;
+	padding: 12px 11px 11px;
+	border-radius: 13px;
+	background: #fdfefd;
+}
+.reminder-main {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-start;
+	gap: 14px;
+}
+.reminder-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 47px;
+	height: 47px;
+	flex-shrink: 0;
+	border-radius: 50%;
+	background: #e9f7ef;
+}
+.reminder-name {
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.35;
+	white-space: nowrap;
+	color: #171c2b;
+}
+.reminder-caption {
+	margin-top: 4px;
+	font-size: 12px;
+	line-height: 1.35;
+	color: #737978;
+}
+.reminder-date {
+	margin-top: 4px;
+	font-size: 16px;
+	font-weight: 650;
+	line-height: 1.35;
+	white-space: nowrap;
+	color: #239d65;
+}
+.reminder-unset {
+	font-size: 14px;
+	color: #7c8380;
+}
+.reminder-pill {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	margin-top: 8px;
+	min-height: 29px;
+	border-radius: 20px;
+	background: #fbf3e4;
+	font-size: 11px;
+	color: #bc790a;
+}
+.reminder-off {
+	background: #f1f2f0;
+	color: #727a76;
+}
+.deworm-title {
+	margin: 23px 1px 11px;
+	font-size: 20px;
+	font-weight: 700;
+	line-height: 1.4;
+	color: #171c2b;
+}
+.deworm-empty {
+	padding: 20px 12px;
+	border-radius: 13px;
+	background: #fdfefd;
+	color: #727a76;
+	text-align: center;
+}
+.deworm-entry {
+	position: relative;
+	overflow: visible;
+	margin-bottom: 12px;
+	padding-left: 26px;
+}
+.deworm-entry-line {
+	position: absolute;
+	left: 9px;
+	top: 21px;
+	bottom: -34px;
+	width: 1.5px;
+	background: #dbece3;
+}
+.deworm-entry-dot {
+	position: absolute;
+	left: 3px;
+	top: 14px;
+	z-index: 1;
+	width: 13px;
+	height: 13px;
+	border: 1px solid white;
+	border-radius: 50%;
+	background: #3aad75;
+}
+.deworm-entry-card {
+	position: relative;
+	overflow: visible;
+	background: #fdfefd;
+	border-radius: 13px;
+}
+.deworm-entry-card::before {
+	content: "";
+	position: absolute;
+	left: -4px;
+	top: 17px;
+	width: 9px;
+	height: 9px;
+	transform: rotate(45deg);
+	background: #fdfefd;
+}
+.deworm-entry-main {
+	position: relative;
+	width: 100%;
+	min-height: 58px;
+	justify-content: flex-start;
+	text-align: left;
+	padding: 11px 12px 11px 14px;
+	gap: 12px;
+}
+.entry-meta {
+	width: 33%;
+	flex-shrink: 0;
+	border-right: 1px solid #e1e3e2;
+	padding-right: 5px;
+}
+.entry-date {
+	font-size: 14px;
+	line-height: 1.3;
+	font-weight: 650;
+	white-space: nowrap;
+	color: #171c2b;
+}
+.entry-type {
+	margin-top: 3px;
+	font-size: 12px;
+	line-height: 1.3;
+	color: #737978;
+}
+.entry-name {
+	flex: 1;
+	min-width: 0;
+	font-weight: 650;
+	font-size: 13px;
+	line-height: 1.35;
+	color: #171c2b;
+}
+.entry-badge {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-shrink: 0;
+	gap: 6px;
+	border-radius: 13px;
+	padding: 6px 8px;
+	background: #e9f7ef;
+	color: #238955;
+	font-size: 12px;
+}
+.entry-check {
+	width: 15px;
+	height: 15px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: #37ab71;
+}
+.deworm-entry-details {
+	border-top: 1px solid #edf0ec;
+	margin: 0 13px;
+	padding: 9px 0 12px;
+	font-size: 12px;
+	color: #656d69;
+}
+.deworm-entry-photos {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 8px;
+}
+.deworm-entry-photos image {
+	width: 64px;
+	height: 64px;
+	border-radius: 8px;
+}
+.deworm-edit-actions {
+	margin-top: 8px;
+}
+.deworm-footer {
+	flex-shrink: 0;
+	margin-top: auto;
+	padding-top: 22px;
+}
+.deworm-footer-note {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
+	color: #656c68;
+	font-size: 12px;
+	margin-bottom: 13px;
+}
+.info-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 14px;
+	height: 14px;
+	border-radius: 50%;
+	border: 1.4px solid currentColor;
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 1;
+}
+.deworm-footer .deworm-add {
+	min-height: 51px;
+	border-radius: 28px;
+	background: #3ca973;
+	border-color: #3ca973;
+	color: #fff;
+	font-size: 17px;
+	gap: 13px;
+}
+@media (max-width: 370px) {
+	.reminder-main { gap: 6px; }
+	.reminder-icon { width: 34px; height: 34px; }
+	.reminder-date { font-size: 14px; }
+	.deworm-entry-main { gap: 8px; }
+	.entry-meta { width: 36%; }
+	.entry-date { font-size: 12px; }
+}
+</style>

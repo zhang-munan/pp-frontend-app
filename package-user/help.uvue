@@ -1,35 +1,74 @@
 <template>
-	<MPage :title="about ? '关于毛与叶' : '帮助与反馈'" back
+	<MPage :title="about ? '关于毛与叶' : '帮助与反馈'" back layout="mine-design-page"
 		><template v-if="about"
 			><view class="about-head"
-				><image class="about-logo" :src="asset('cat-leaves.png')" mode="aspectFit" /><view class="about-name">毛与叶</view
-				><view class="m-sub">让每一份陪伴，都被好好照顾</view
+				><image
+					class="about-logo"
+					:src="asset('mine-design/about-logo.webp')"
+					mode="aspectFit"
+				/>
+				<view class="m-sub">让每一份陪伴，都被好好照顾</view
 				><view class="m-sub version">V{{ version }}</view></view
 			><view class="m-card menu"
-				><button class="m-plain m-menu-row" @tap="open('legal-document', 'type=user_agreement')">
-					<MIcon name="file" /><text>用户协议</text><MIcon name="chevron" color="muted" :size="16" /></button
-				><button class="m-plain m-menu-row" @tap="open('legal-document', 'type=privacy_policy')">
+				><button
+					class="m-plain m-menu-row"
+					@tap="open('legal-document', 'type=user_agreement')"
+				>
+					<MIcon name="file" /><text>用户协议</text
+					><MIcon name="chevron" color="muted" :size="16" /></button
+				><button
+					class="m-plain m-menu-row"
+					@tap="open('legal-document', 'type=privacy_policy')"
+				>
 					<MIcon name="settings" color="amber" /><text>隐私政策</text
 					><MIcon name="chevron" color="muted" :size="16" /></button
 				><button class="m-plain m-menu-row" @tap="open('legal-document', 'type=ai_notice')">
-					<MIcon name="chat" /><text>AI 使用说明</text><MIcon name="chevron" color="muted" :size="16" /></button
-			></view
-			><view class="m-sub about-note">AI 建议仅供参考，\n不替代专业的医疗、营养或其他专业意见。</view></template
+					<MIcon name="chat" /><text>AI 使用说明</text
+					><MIcon name="chevron" color="muted" :size="16" /></button></view
+			><view class="m-sub about-note"
+				>AI 建议仅供参考。<view>不替代专业的医疗、营养或其他专业意见。</view></view
+			><image
+				class="about-footer"
+				:src="asset('mine-design/about-footer.webp')"
+				mode="aspectFit" /></template
 		><template v-else
-			><view class="m-choices tabs"
-				><button class="m-choice m-plain" :class="{ selected: tab === 'help' }" @tap="tab = 'help'">帮助与反馈</button
-				><button class="m-choice m-plain" :class="{ selected: tab === 'mine' }" @tap="showMine">我的反馈</button></view
+			><view v-if="tab === 'mine'" class="m-choices tabs"
+				><button
+					class="m-choice m-plain"
+					:class="{ selected: tab === 'help' }"
+					@tap="tab = 'help'"
+				>
+					帮助与反馈</button
+				><button
+					class="m-choice m-plain"
+					:class="{ selected: tab === 'mine' }"
+					@tap="showMine"
+				>
+					我的反馈
+				</button></view
 			><template v-if="tab === 'help'"
 				><view class="m-card"
-					><view class="m-row card-title"><MIcon name="leaf" :size="22" /><text class="m-heading">常见问题</text></view
-					><view v-for="(q, i) in questions" :key="q.title" class="faq"
-						><button class="m-plain m-between question" @tap="active = active === i ? -1 : i">
+					><view class="m-row card-title"
+						><MIcon name="leaf" :size="22" /><text class="m-heading"
+							>常见问题</text
+						></view
+					><view
+						v-for="(q, i) in questions.slice(0, showMore ? questions.length : 3)"
+						:key="q.title"
+						class="faq"
+						><button
+							class="m-plain m-between question"
+							@tap="active = active === i ? -1 : i"
+						>
 							<text>{{ q.title }}</text
 							><MIcon name="chevron" color="muted" :size="16" /></button
 						><view v-if="active === i" class="answer m-sub">{{ q.answer }}</view></view
 					></view
-				><view class="m-card"
-					><view class="m-row card-title"><MIcon name="chat" color="amber" :size="22" /><text class="m-heading">告诉我们你的想法</text></view
+				><view class="m-card feedback-card"
+					><view class="m-row card-title"
+						><MIcon name="chat" color="amber" :size="22" /><text class="m-heading"
+							>告诉我们你的想法</text
+						></view
 					><view class="m-choices"
 						><button
 							v-for="(t, i) in FEEDBACK_TYPES"
@@ -45,42 +84,59 @@
 						:value="content"
 						maxlength="500"
 						placeholder="请描述你的问题或建议"
-						@input="content = $event.detail.value"
-					/><view class="m-sub count">{{ content.length }}/500</view
+						@input="content = $event.detail.value" /><view class="m-sub count"
+						>{{ content.length }}/500</view
 					><view class="m-row images"
 						><view v-for="(img, i) in images" :key="img" class="image"
-							><image :src="img" mode="aspectFill" @tap="preview(i)" /><button class="m-plain remove" @tap="images.splice(i, 1)">
+							><image :src="img" mode="aspectFill" @tap="preview(i)" /><button
+								class="m-plain remove"
+								@tap="images.splice(i, 1)"
+							>
 								<MIcon name="close" color="white" :size="12" /></button></view
 						><button v-if="images.length < 3" class="m-plain add" @tap="pickImages">
 							<MIcon name="plus" color="muted" :size="24" /></button
 						><text class="m-sub">上传图片（选填，最多 3 张）</text></view
 					><view class="m-field"
-						><text class="m-label">联系方式<text class="m-sub">（选填）</text></text
+						><text class="m-label"
+							>联系方式<text class="m-sub optional">（选填）</text></text
 						><input
 							class="m-input"
 							:value="contact"
 							maxlength="100"
 							placeholder="方便我们进一步了解问题"
-							@input="contact = $event.detail.value"
-					/></view></view
+							@input="contact = $event.detail.value" /></view></view
 				><button class="m-button full" :disabled="submitting" @tap="submit">
-					{{ submitting ? "提交中…" : "提交反馈" }}
-				</button></template
+					{{ submitting ? "提交中…" : "提交反馈" }}</button
+				><view class="help-links"
+					><button class="m-plain m-link" @tap="showMore = !showMore">
+						{{ showMore ? "收起问题" : "更多问题" }}</button
+					><button class="m-plain m-link" @tap="showMine">我的反馈</button></view
+				></template
 			><template v-else
 				><view v-if="loadingMine" class="m-note">正在加载…</view
 				><view v-else-if="!mine.length" class="m-empty"
-					><MIcon name="chat" :size="32" /><view class="m-sub">还没有提交过反馈</view></view
+					><MIcon name="chat" :size="32" /><view class="m-sub"
+						>还没有提交过反馈</view
+					></view
 				><view v-for="f in mine" :key="f.id" class="m-card"
 					><view class="m-between"
 						><text class="m-name">{{ FEEDBACK_TYPES[f.type] || "其他" }}</text
-						><text :class="f.status === 1 ? 'm-green' : 'm-sub'">{{ FEEDBACK_STATUS[f.status] }}</text></view
+						><text :class="f.status === 1 ? 'm-green' : 'm-sub'">{{
+							FEEDBACK_STATUS[f.status]
+						}}</text></view
 					><view class="answer">{{ f.content }}</view
 					><view v-if="f.images?.length" class="m-row images"
-						><image v-for="img in f.images" :key="img" class="image" :src="img" mode="aspectFill" @tap="previewList(f.images, img)"
-					/></view
+						><image
+							v-for="img in f.images"
+							:key="img"
+							class="image"
+							:src="img"
+							mode="aspectFill"
+							@tap="previewList(f.images || [], img)" /></view
 					><view class="m-sub">{{ f.createTime?.slice(0, 16) }}</view
 					><view v-if="f.reply" class="reply"
-						><view class="m-name m-green">官方回复</view><view class="answer">{{ f.reply }}</view
+						><view class="m-name m-green">官方回复</view
+						><view class="answer">{{ f.reply }}</view
 						><view class="m-sub">{{ f.replyTime?.slice(0, 16) }}</view></view
 					></view
 				></template
@@ -93,12 +149,19 @@ import { ref } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import { upload } from "@/.cool";
-import { FEEDBACK_TYPES, FEEDBACK_STATUS, submitFeedback, myFeedback, type FeedbackInfo } from "@/api/feedback";
+import {
+	FEEDBACK_TYPES,
+	FEEDBACK_STATUS,
+	submitFeedback,
+	myFeedback,
+	type FeedbackInfo
+} from "@/api/feedback";
 import { asset, open, requireLogin } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
 const about = ref(false),
 	tab = ref("help"),
 	active = ref(-1),
+	showMore = ref(false),
 	type = ref(0),
 	content = ref(""),
 	contact = ref(""),
@@ -113,8 +176,7 @@ version = uni.getAccountInfoSync?.()?.miniProgram?.version || version;
 const questions = [
 	{
 		title: "如何设置提醒？",
-		answer:
-			"在「我的 - 设置 - 提醒偏好」中打开通知开关并选择提醒时间、提醒内容。点击「去开启」授权小程序订阅消息，关注服务号后提醒不受订阅次数限制。"
+		answer: "在「我的 - 设置 - 提醒偏好」中打开通知开关并选择提醒时间、提醒内容。点击「去开启」授权小程序订阅消息，关注服务号后提醒不受订阅次数限制。"
 	},
 	{
 		title: "如何撤销浇水？",
@@ -153,13 +215,19 @@ async function submit() {
 	submitting.value = true;
 	try {
 		const urls: string[] = [];
-		for (const img of images.value) urls.push(/^https?:/.test(img) ? img : await upload(img, { prefixPath: "maoyu/feedback" }));
+		for (const img of images.value)
+			urls.push(/^https?:/.test(img) ? img : await upload(img, { purpose: "feedback" }));
 		images.value = urls;
-		await submitFeedback({ type: type.value, content: text, images: urls, contact: contact.value.trim() });
+		await submitFeedback({
+			type: type.value,
+			content: text,
+			images: urls,
+			contact: contact.value.trim()
+		});
 		content.value = "";
 		contact.value = "";
 		images.value = [];
-		uni.showToast({ title: "感谢反馈，我们会尽快处理" , icon: "none" });
+		uni.showToast({ title: "感谢反馈，我们会尽快处理", icon: "none" });
 		showMine();
 	} catch (e) {
 		uni.showToast({ title: errorMessage(e, "提交失败，请重试"), icon: "none" });
@@ -200,6 +268,7 @@ onLoad((o) => {
 }
 .question {
 	width: 100%;
+	justify-content: space-between;
 	font-size: 15px;
 	text-align: left;
 	min-height: 48px;
@@ -210,8 +279,15 @@ onLoad((o) => {
 	white-space: pre-wrap;
 }
 .content {
-	margin-top: 12px;
-	min-height: 120px;
+	margin-top: 10px;
+	min-height: 106px;
+	border: 1px solid #e9ece9;
+	border-radius: 9px;
+	background: #f8f9f8;
+	font-size: 13px;
+}
+.optional {
+	display: inline;
 }
 .count {
 	text-align: right;
@@ -286,5 +362,60 @@ onLoad((o) => {
 	white-space: pre-line;
 	line-height: 1.8;
 	margin-top: 12px;
+}
+.about-head {
+	padding: 23px 0 17px;
+}
+.about-logo {
+	width: 124px;
+	height: 142px;
+}
+.about-footer {
+	width: 100%;
+	height: 200px;
+	margin: 10px auto 0;
+}
+.m-card.menu {
+	padding: 0;
+	background: transparent;
+}
+.menu .m-menu-row {
+	padding: 0 14px;
+	border: 0;
+	background: #fff;
+	border-radius: 9px;
+	margin-bottom: 7px;
+}
+.card-title {
+	gap: 7px;
+	margin-bottom: 6px;
+}
+.question {
+	min-height: 42px;
+	font-size: 13px;
+}
+.feedback-card .m-choice {
+	min-height: 31px;
+	border-radius: 18px;
+	flex: 1;
+}
+.feedback-card .m-choice.selected {
+	background: #4ba781;
+	color: #fff;
+}
+.feedback-card .m-textarea {
+	width: 100%;
+	height: 108px;
+	padding: 11px;
+}
+.help-links {
+	display: flex;
+	flex-direction: row;
+	gap: 16px;
+	justify-content: center;
+}
+.help-links .m-link {
+	font-size: 12px;
+	min-height: 32px;
 }
 </style>

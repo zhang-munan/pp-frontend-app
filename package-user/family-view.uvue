@@ -1,24 +1,40 @@
 <template>
-	<MPage :title="(data?.owner?.nickName || '家人') + '的家庭'" back>
+	<MPage :title="(data?.owner?.nickName || '家人') + '的家庭'" back layout="mine-design-page">
 		<view v-if="error" class="m-error" @tap="load">{{ error }} · 点击重试</view>
 		<view v-else-if="!data" class="m-note">正在加载…</view>
 		<template v-else
 			><view class="hero"
 				><view class="m-grow"
-					><view class="m-row hero-title"><MIcon name="group" :size="22" /><text>只读共享</text></view
+					><view class="m-row hero-title"
+						><MIcon name="group" :size="22" /><text>只读共享</text></view
 					><view class="m-sub">你可以查看档案与记录，\n修改请联系主人。</view></view
-				><image class="hero-art" :src="asset('cat-leaves.png')" mode="aspectFit"
+				><image
+					class="hero-art"
+					:src="asset('mine-design/family-readonly.webp')"
+					mode="aspectFit"
 			/></view>
 			<view class="m-card"
 				><view class="m-heading">家庭成员的伙伴</view
 				><view v-if="!cards.length" class="m-sub empty">主人暂时没有共享档案</view
 				><view class="cards"
-					><view v-for="c in cards" :key="c.key" class="buddy" :class="c.kind" @tap="openItem(c.kind, c.id, c.name)"
-						><image class="buddy-photo" :src="c.image" mode="aspectFill" /><view class="m-grow"
+					><view
+						v-for="c in cards"
+						:key="c.key"
+						class="buddy"
+						:class="c.kind"
+						@tap="openItem(c.kind, c.id, c.name)"
+						><image
+							class="buddy-photo"
+							:src="failedPhotos[c.key] ? c.fallback : c.image"
+							mode="aspectFill"
+							@error="failedPhotos[c.key] = true"
+						/><view class="m-grow"
 							><view class="m-row m-between"
 								><text class="m-name">{{ c.name }}</text
-								><MIcon :name="c.kind === 'pet' ? 'paw' : 'leaf'" :color="c.kind === 'pet' ? 'amber' : 'green'" :size="16"
-							/></view
+								><MIcon
+									:name="c.kind === 'pet' ? 'paw' : 'leaf'"
+									:color="c.kind === 'pet' ? 'amber' : 'green'"
+									:size="16" /></view
 							><view class="m-sub">{{ c.sub }}</view></view
 						></view
 					></view
@@ -26,34 +42,52 @@
 			>
 			<view class="m-card"
 				><view class="m-between"
-					><text class="m-heading">今日已完成</text><text class="m-sub">{{ data.today }}（今天）</text></view
-				><view v-if="!data.done.length" class="m-sub empty">今天还没有记录</view
-				><view v-for="d in data.done" :key="d.kind + d.id" class="m-row row" @tap="openTarget(d.kind, d.targetId)"
+					><text class="m-heading">今日已完成</text
+					><text class="m-sub">{{ data?.today }}（今天）</text></view
+				><view v-if="!data?.done.length" class="m-sub empty">今天还没有记录</view
+				><view
+					v-for="d in data?.done || []"
+					:key="d.kind + d.id"
+					class="m-row row"
+					@tap="openTarget(d.kind, d.targetId)"
 					><view class="done-icon"><MIcon name="check" color="white" :size="16" /></view
 					><view class="m-grow"
 						><view class="m-name">{{ d.title }}</view
 						><view class="m-sub">{{ d.time || "" }} 已完成</view></view
 					><text class="m-sub remark">{{ d.remark }}</text
 					><MIcon name="chevron" color="muted" :size="14" /></view
-				></view
-			>
+			></view>
 			<view class="m-card"
 				><view class="m-heading">健康提醒</view
-				><view v-if="!data.upcoming.length" class="m-sub empty">近 30 天没有待办提醒</view
-				><view v-for="u in data.upcoming" :key="u.title + u.date" class="m-row row" @tap="openTarget(u.kind, u.targetId)"
+				><view v-if="!data?.upcoming.length" class="m-sub empty">近 30 天没有待办提醒</view
+				><view
+					v-for="u in data?.upcoming || []"
+					:key="u.title + u.date"
+					class="m-row row"
+					@tap="openTarget(u.kind, u.targetId)"
 					><view class="up-icon" :class="u.kind"
-						><MIcon :name="u.kind === 'pet' ? 'bell' : 'leaf'" :color="u.kind === 'pet' ? 'amber' : 'green'" :size="18"
-					/></view
+						><MIcon
+							:name="u.kind === 'pet' ? 'bell' : 'leaf'"
+							:color="u.kind === 'pet' ? 'amber' : 'green'"
+							:size="18" /></view
 					><view class="m-grow"
 						><view class="m-name">{{ u.title }}</view
-						><view class="m-sub">预计 {{ u.date }}（{{ dayText(u.daysLeft) }}）</view></view
+						><view class="m-sub"
+							>预计 {{ u.date }}（{{ dayText(u.daysLeft) }}）</view
+						></view
 					><MIcon name="chevron" color="muted" :size="14" /></view
-				></view
+			></view>
+			<button
+				v-if="cards.length"
+				class="m-button full"
+				@tap="openItem(cards[0].kind, cards[0].id, cards[0].name)"
 			>
-			<button v-if="cards.length" class="m-button full" @tap="openItem(cards[0].kind, cards[0].id, cards[0].name)">
-				查看完整时间线 ›
-			</button></template
-		>
+				查看完整时间线 ›</button
+			><image
+				class="family-footer"
+				:src="asset('mine-design/family-footer.webp')"
+				mode="aspectFit"
+		/></template>
 	</MPage>
 </template>
 <script setup lang="ts">
@@ -67,9 +101,26 @@ const ownerId = ref(0),
 	data = ref<FamilyView | null>(null),
 	error = ref("");
 const PLANT_STATUS = ["养护中", "已枯萎", "已送人"];
+const failedPhotos = ref<Record<string, boolean>>({});
 const cards = computed(() => [
-	...(data.value?.pets || []).map((p) => ({ key: "p" + p.id, kind: "pet", id: p.id, name: p.name, image: photo(p, "pet"), sub: ageText(p.birthday) || p.breed || "" })),
-	...(data.value?.plants || []).map((p) => ({ key: "l" + p.id, kind: "plant", id: p.id, name: p.name, image: photo(p), sub: PLANT_STATUS[p.status] || p.speciesName || "" }))
+	...(data.value?.pets || []).map((p) => ({
+		key: "p" + p.id,
+		kind: "pet",
+		id: p.id,
+		name: p.name,
+		image: photo(p, "pet"),
+		fallback: asset("cat-avatar.jpg"),
+		sub: ageText(p.birthday) || p.breed || ""
+	})),
+	...(data.value?.plants || []).map((p) => ({
+		key: "l" + p.id,
+		kind: "plant",
+		id: p.id,
+		name: p.name,
+		image: photo(p),
+		fallback: photo({ speciesName: p.speciesName }),
+		sub: PLANT_STATUS[p.status] || p.speciesName || ""
+	}))
 ]);
 function dayText(n: number) {
 	return n < 0 ? `已超期 ${-n} 天` : n === 0 ? "今天" : `还有 ${n} 天`;
@@ -181,5 +232,30 @@ onShow(() => {
 }
 .empty {
 	padding: 10px 0;
+}
+.hero {
+	position: relative;
+	overflow: hidden;
+	min-height: 108px;
+}
+.hero .m-grow {
+	z-index: 1;
+}
+.hero-art {
+	width: 140px;
+	height: 94px;
+	position: absolute;
+	bottom: 0;
+	right: 0;
+}
+.hero-title,
+.hero .m-sub {
+	max-width: 55%;
+}
+.family-footer {
+	width: 165px;
+	height: 38px;
+	align-self: center;
+	margin-top: 8px;
 }
 </style>

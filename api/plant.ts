@@ -19,6 +19,8 @@ export interface PlantInfo {
   nextFertilizeDate?: string
   speciesId?: number
   autoSeason?: number // 1 按季节自动调整浇水周期
+  waterRemindTime?: string | null
+  waterOverdueRemind?: number
   status: number // 0正常 1已枯萎 2已送人
   description?: string
 }
@@ -238,10 +240,12 @@ export function careTimeline(plantId: number) {
   })
 }
 
-/** 品种搜索（免登录） */
-export function searchSpecies(keyword: string) {
-  return request<PlantSpecies[]>({
+/** 品种搜索（免登录），攻略列表通过 page 读取完整品种库 */
+export function searchSpecies(keyword: string): Promise<PlantSpecies[] | null>
+export function searchSpecies(keyword: string, page: number): Promise<{ list: PlantSpecies[]; total: number } | null>
+export function searchSpecies(keyword: string, page?: number) {
+  return request<PlantSpecies[] | { list: PlantSpecies[]; total: number }>({
     url: `/app/plant/species/search`,
-    data: { keyword }
+    data: page === undefined ? { keyword } : { keyword, page }
   })
 }

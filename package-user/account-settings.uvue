@@ -1,140 +1,219 @@
 <template>
-	<MPage :title="notifications ? '消息设置' : '设置'" back
-		><template v-if="notifications"
-			><view v-if="guest" class="m-card"
-				><view class="m-name">登录后设置提醒</view
-				><button class="m-button full" @tap="login">登录 / 注册</button></view
-			><template v-else-if="setting"
-				><view class="m-card m-between"
-					><view class="m-grow"
+	<MPage :title="notifications ? '消息设置' : '设置'" back layout="mine-design-page">
+		<template v-if="notifications">
+			<view v-if="guest" class="m-card m-empty">
+				<view class="m-name">登录后设置提醒</view>
+				<button class="m-button full" @tap="login">登录 / 注册</button>
+			</view>
+			<template v-else-if="setting">
+				<view class="m-card notice-top">
+					<view class="notice-copy"
 						><view class="m-heading">通知开关</view
 						><view class="m-sub">开启后，及时接收毛孩子与绿植的重要提醒</view></view
-					><switch
-						:checked="!!setting.enabled"
-						color="#48aa7b"
+					>
+					<switch
+						class="notice-switch"
+						aria-label="通知开关"
+						:checked="!!setting?.enabled"
+						:disabled="saving"
+						color="#46a67e"
 						@change="save({ enabled: $event.detail.value ? 1 : 0 })"
-				/></view
-				><view class="m-card"
-					><view class="m-heading">默认提醒时间</view
-					><view class="m-sub">每天在该时间推送当天的提醒</view
-					><picker
+					/>
+					<image
+						class="notice-art"
+						:src="asset('mine-design/notice-toggle.webp')"
+						mode="aspectFit"
+					/>
+				</view>
+				<view class="m-card">
+					<view class="m-heading">默认提醒时间</view
+					><view class="m-sub">每天在该时间推送当天的提醒</view>
+					<picker
 						mode="time"
-						:value="setting.remindTime"
+						:value="setting?.remindTime"
+						:disabled="saving"
 						@change="save({ remindTime: $event.detail.value })"
-						><view class="m-input m-between"
-							><text>提醒时间</text><text>{{ setting.remindTime }} ›</text></view
-						></picker
-					></view
-				><view class="m-card"
-					><view class="m-heading">提醒内容设置</view
-					><view v-for="item in switches" :key="item.key" class="m-between switch-row"
-						><MIcon :name="item.icon" :size="22" /><view class="m-grow"
+					>
+						<view class="m-row reminder-time"
+							><MIcon name="clock" :size="19" /><text class="m-grow">提醒时间</text
+							><text>{{ setting?.remindTime }}</text
+							><MIcon name="chevron" color="muted" :size="13"
+						/></view>
+					</picker>
+				</view>
+				<view class="m-card">
+					<view class="m-heading">提醒内容设置</view>
+					<view v-for="item in switches" :key="item.key" class="m-row switch-row">
+						<view class="setting-icon" :class="{ warm: item.warm }"
+							><MIcon
+								:name="item.icon"
+								:color="item.warm ? 'amber' : 'green'"
+								:size="18"
+						/></view>
+						<view class="m-grow"
 							><view class="m-name">{{ item.name }}</view
 							><view class="m-sub">{{ item.desc }}</view></view
-						><switch
-							:checked="!!setting[item.key]"
-							color="#48aa7b"
-							@change="save({ [item.key]: $event.detail.value ? 1 : 0 })" /></view
-				></view
-				><view class="m-card"
-					><view class="m-heading">疫苗与驱虫提醒时机</view
-					><view class="m-sub">在到期前的指定时间推送，到期当天会再提醒一次</view
-					><view class="m-choices"
-						><button
+						>
+						<switch
+							class="notice-switch row-switch"
+							:aria-label="item.name"
+							:checked="!!setting?.[item.key]"
+							:disabled="saving"
+							color="#46a67e"
+							@change="save({ [item.key]: $event.detail.value ? 1 : 0 })"
+						/>
+					</view>
+				</view>
+				<view class="m-card">
+					<view class="m-heading">疫苗与驱虫提醒时机</view
+					><view class="m-sub">在到期前的指定时间推送，到期当天再提醒一次</view>
+					<view class="m-choices timing">
+						<button
 							v-for="d in [7, 3, 0]"
 							:key="d"
 							class="m-choice m-plain"
-							:class="{ selected: setting.advanceDays === d }"
+							:class="{ selected: setting?.advanceDays === d }"
+							:disabled="saving"
 							@tap="save({ advanceDays: d })"
 						>
-							{{ d ? `提前 ${d} 天` : "当天" }}
-						</button></view
-					></view
-				><view class="m-card"
-					><view class="m-heading">提醒方式</view
-					><view class="m-between switch-row"
-						><MIcon name="bell" :size="22" /><view class="m-grow"
+							{{ d ? "提前 " + d + " 天" : "当天" }}
+						</button>
+					</view>
+				</view>
+				<view class="m-card">
+					<view class="m-heading">其他提醒方式</view>
+					<view class="m-row switch-row"
+						><view class="setting-icon"><MIcon name="bell" :size="18" /></view
+						><view class="m-grow"
 							><view class="m-name">小程序订阅提醒</view
 							><view class="m-sub">{{ subscribeText }}</view></view
-						><button class="m-button small outline" @tap="enableSubscribe">
+						><button
+							class="m-button small outline guide-button"
+							@tap="open('subscribe-guide')"
+						>
 							{{ subscribeCount ? "再订阅" : "去开启" }}
 						</button></view
-					><view class="m-between switch-row"
-						><MIcon name="chat" :size="22" /><view class="m-grow"
+					>
+					<view class="m-row switch-row"
+						><view class="setting-icon"><MIcon name="chat" :size="18" /></view
+						><view class="m-grow"
 							><view class="m-name">服务号提醒</view
 							><view class="m-sub">{{
 								subscribe?.officialLinked
-									? "已关联，提醒会优先通过服务号发送"
+									? "已关联"
 									: "未关联，关注服务号后可接收更多提醒"
 							}}</view></view
-						><button class="m-button small outline" @tap="officialGuide">
-							{{ subscribe?.officialLinked ? "已关联" : "了解方式" }}
+						><button
+							class="m-button small outline guide-button"
+							@tap="open('subscribe-guide')"
+						>
+							了解方式
 						</button></view
-					></view
-				><button class="m-button outline full" @tap="open('notifications')">
-					查看消息中心
-				</button></template
-			><view v-else-if="settingError" class="m-error" @tap="loadSetting"
+					>
+				</view>
+				<button class="m-plain m-link center-link" @tap="open('notifications')">
+					查看消息中心 ›
+				</button>
+			</template>
+			<view v-else-if="settingError" class="m-error" @tap="loadSetting"
 				>{{ settingError }} · 点击重试</view
-			></template
-		><template v-else
-			><view v-if="guest" class="m-card"
-				><view class="m-name">尚未登录</view
-				><view class="m-sub">登录后保存你的伙伴与成长记录</view
-				><button class="m-button full" @tap="login">登录 / 注册</button></view
-			><template v-else
-				><view class="m-sub group">账户</view
-				><view class="m-card menu"
-					><button class="m-menu-row m-plain" @tap="open('profile')">
-						<text>个人资料</text><text class="m-sub value">{{ user.info.value?.nickName || "" }}</text
-						><MIcon name="chevron" color="muted" :size="16" /></button
-					><button class="m-menu-row m-plain" @tap="open('change-phone')">
-						<text>账户与手机</text><text class="m-sub value">{{ user.info.value?.phone ? "已绑定" : "未绑定" }}</text
-						><MIcon name="chevron" color="muted" :size="16" /></button
-					><button class="m-menu-row m-plain" @tap="open('account-settings', 'section=notifications')">
-						<text>提醒偏好</text><MIcon name="chevron" color="muted" :size="16" /></button></view
-			></template
-			><view class="m-sub group">数据</view
-			><view class="m-card menu"
-				><button class="m-menu-row m-plain" @tap="open('privacy')">
-					<MIcon name="settings" /><text>隐私与数据</text
-					><MIcon name="chevron" color="muted" :size="16" /></button
-				><button v-if="!guest" class="m-menu-row m-plain" @tap="open('data-export')">
-					<MIcon name="file" /><text>数据导出</text
-					><MIcon name="chevron" color="muted" :size="16" /></button></view
-			><view class="m-sub group">其他</view
-			><view class="m-card menu"
-				><button class="m-menu-row m-plain" @tap="open('help')">
-					<MIcon name="help" /><text>帮助与反馈</text
-					><MIcon name="chevron" color="muted" :size="16" /></button
-				><button class="m-menu-row m-plain" @tap="open('help', 'about=1')">
-					<MIcon name="leaf" /><text>关于毛与叶</text
-					><MIcon name="chevron" color="muted" :size="16" /></button></view
-			><button v-if="!guest" class="m-button outline full" @tap="logout">
+			>
+			<view v-else class="m-note">正在加载…</view>
+		</template>
+		<template v-else>
+			<text class="m-sub group">账户</text>
+			<view class="m-card settings-menu">
+				<button class="m-menu-row m-plain" @tap="guest ? login() : open('change-phone')">
+					<text class="m-grow">账户与手机</text
+					><text class="m-sub">{{
+						guest ? "未登录" : user.info.value?.phone ? "已绑定" : "未绑定"
+					}}</text
+					><MIcon name="chevron" color="muted" :size="15" />
+				</button>
+				<button
+					class="m-menu-row m-plain"
+					@tap="open('account-settings', 'section=notifications')"
+				>
+					<text class="m-grow">提醒偏好</text
+					><MIcon name="chevron" color="muted" :size="15" />
+				</button>
+			</view>
+			<text class="m-sub group">显示</text>
+			<view class="m-card settings-menu">
+				<button class="m-menu-row m-plain" @tap="chooseDisplayMode">
+					<text class="m-grow">深色模式</text><text class="m-sub">{{ modeLabel }}</text
+					><MIcon name="chevron" color="muted" :size="15" />
+				</button>
+				<button class="m-menu-row m-plain" @tap="chooseFontSize">
+					<text class="m-grow">字体大小</text
+					><text class="m-sub">{{ display.font === "large" ? "较大" : "标准" }}</text
+					><MIcon name="chevron" color="muted" :size="15" />
+				</button>
+			</view>
+			<text class="m-sub group">数据</text>
+			<view class="m-card settings-menu">
+				<button class="m-menu-row m-plain" @tap="open('privacy')">
+					<MIcon name="settings" :size="18" /><text class="m-grow">隐私与数据</text
+					><MIcon name="chevron" color="muted" :size="15" />
+				</button>
+				<button class="m-menu-row m-plain" @tap="guest ? login() : open('data-export')">
+					<MIcon name="file" :size="18" /><text class="m-grow">数据导出</text
+					><MIcon name="chevron" color="muted" :size="15" />
+				</button>
+			</view>
+			<button v-if="!guest" class="m-button outline full logout" @tap="logout">
 				退出登录
-			</button></template
-		></MPage
-	>
+			</button>
+			<view class="settings-links">
+				<button class="m-plain m-link" @tap="open('badges')">皮肤与徽章</button
+				><button class="m-plain m-link" @tap="open('help', 'about=1')">关于毛与叶</button>
+			</view>
+		</template>
+	</MPage>
 </template>
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
-import { useMaoyu, open, login } from "@/composables/maoyu";
+import { useMaoyu, open, login, asset } from "@/composables/maoyu";
 import { messageSetting, saveMessageSetting, type MessageSetting } from "@/api/message";
-import { askSubscribe, loadSubscribe, subscribeInfo } from "@/utils/subscribe";
+import { loadSubscribe, subscribeInfo } from "@/utils/subscribe";
+import { useDisplaySettings } from "@/utils/display-settings";
 import { errorMessage } from "@/utils/error";
 const { guest, user, refresh } = useMaoyu(),
 	notifications = ref(false),
 	setting = ref<MessageSetting | null>(null),
 	settingError = ref(""),
 	subscribe = ref(subscribeInfo());
+const saving = ref(false);
+const { display, setDisplay } = useDisplaySettings();
+const modes = ["system", "light", "dark"] as const;
+const modeLabels = ["跟随系统", "浅色", "深色"];
+const modeLabel = computed(() => modeLabels[modes.indexOf(display.value.mode)]);
+function chooseDisplayMode() {
+	uni.showActionSheet({
+		itemList: modeLabels,
+		success: (r) => setDisplay({ mode: modes[r.tapIndex] })
+	});
+}
+function chooseFontSize() {
+	uni.showActionSheet({
+		itemList: ["标准", "较大"],
+		success: (r) => setDisplay({ font: r.tapIndex ? "large" : "normal" })
+	});
+}
 const switches = [
 	{ key: "water", name: "浇水提醒", desc: "按植物的养护周期提醒", icon: "water" },
 	{ key: "fertilize", name: "施肥提醒", desc: "按植物的施肥周期提醒", icon: "leaf" },
-	{ key: "vaccine", name: "疫苗提醒", desc: "按毛孩子的疫苗计划提醒", icon: "vaccine" },
-	{ key: "deworm", name: "驱虫提醒", desc: "按毛孩子的驱虫计划提醒", icon: "paw" },
-	{ key: "medication", name: "用药提醒", desc: "按用药时间点逐顿提醒", icon: "pill" }
+	{
+		key: "vaccine",
+		name: "疫苗提醒",
+		desc: "按毛孩子的疫苗计划提醒",
+		icon: "vaccine",
+		warm: true
+	},
+	{ key: "deworm", name: "驱虫提醒", desc: "按毛孩子的驱虫计划提醒", icon: "paw", warm: true },
+	{ key: "medication", name: "用药提醒", desc: "按用药时间点逐顿提醒", icon: "pill", warm: true }
 ];
 const subscribeCount = computed(() =>
 	Object.values(subscribe.value?.counts || {}).reduce((n, c) => n + Number(c || 0), 0)
@@ -156,32 +235,17 @@ async function loadSetting() {
 	}
 }
 async function save(patch: Partial<MessageSetting>) {
-	if (!setting.value) return;
-	const before = { ...setting.value };
-	Object.assign(setting.value, patch);
+	if (!setting.value || saving.value) return;
+	saving.value = true;
+	const before = setting.value;
+	setting.value = { ...before, ...patch } as MessageSetting;
 	try {
-		setting.value = await saveMessageSetting(patch);
+		setting.value = (await saveMessageSetting(patch)) || before;
 	} catch (e) {
 		setting.value = before;
+	} finally {
+		saving.value = false;
 	}
-}
-async function enableSubscribe() {
-	const result = await askSubscribe(["care", "medication"], true);
-	if (result) {
-		subscribe.value = await loadSubscribe(true);
-		const accepted = Object.values(result).some((v) => v === "accept");
-		uni.showToast({ title: accepted ? "已开启订阅提醒" : "未开启订阅", icon: "none" });
-	}
-}
-function officialGuide() {
-	if (subscribe.value?.officialLinked) return;
-	uni.showModal({
-		title: "服务号提醒",
-		content:
-			"在微信中搜索并关注「毛与叶」服务号，并使用同一微信登录小程序。关联后提醒会通过服务号发送，不再受订阅次数限制（关联在次日自动完成）。",
-		showCancel: false,
-		confirmText: "知道了"
-	});
 }
 onLoad((o) => (notifications.value = o?.section === "notifications"));
 onShow(async () => {
@@ -204,19 +268,134 @@ function logout() {
 </script>
 <style scoped>
 .group {
-	margin: 14px 4px 8px;
+	padding: 0 3px;
+	margin: 13px 0 7px;
+	font-size: 12px;
 }
-.m-menu-row .value {
-	flex: none;
-	font-size: 13px;
-	margin-right: -8px;
+.m-card.settings-menu {
+	padding: 0 13px;
+	margin-bottom: 11px;
+}
+.settings-menu .m-menu-row {
+	min-height: 48px;
+	font-size: 15px;
+}
+.settings-menu .m-menu-row .m-sub {
+	flex: 0 0 auto;
+	font-size: 12px;
+}
+.settings-menu .m-menu-row:last-child {
+	border-bottom: 0;
+}
+.logout {
+	border-radius: 10px;
+	min-height: 45px;
+}
+.settings-links {
+	display: flex;
+	flex-direction: row;
+	justify-content: center;
+	gap: 16px;
+	margin-top: 8px;
+}
+.settings-links .m-link {
+	font-size: 12px;
+}
+.notice-top {
+	position: relative;
+	display: flex;
+	flex-direction: row;
+	align-items: flex-start;
+	min-height: 98px;
+	overflow: hidden;
+}
+.notice-copy {
+	width: 53%;
+	z-index: 1;
+}
+.notice-copy .m-sub {
+	margin-top: 4px;
+}
+.notice-art {
+	position: absolute;
+	bottom: 2px;
+	right: 3px;
+	width: 128px;
+	height: 58px;
+}
+.notice-switch {
+	flex-shrink: 0;
+	transform: scale(0.76);
+	transform-origin: right center;
+	margin-left: -10px;
+	position: relative;
+	z-index: 1;
+}
+.row-switch {
+	transform: scale(0.73);
+	margin-right: 0;
 }
 .switch-row {
-	gap: 12px;
-	padding: 12px 0;
-	border-bottom: 1px solid #f0f2ec;
+	gap: 9px;
+	min-height: 43px;
+	padding: 4px 0;
+	border-bottom: 1px solid #f2f3f1;
 }
 .switch-row:last-child {
 	border-bottom: 0;
+}
+.switch-row .m-sub {
+	font-size: 10px;
+	line-height: 1.4;
+}
+.setting-icon {
+	width: 31px;
+	height: 31px;
+	border-radius: 50%;
+	background: #eaf5ef;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+.setting-icon.warm {
+	background: #fdf4e2;
+}
+.reminder-time {
+	min-height: 36px;
+	margin-top: 5px;
+	padding: 0 8px;
+	gap: 8px;
+	background: #f6f7f6;
+	border: 1px solid #eeefed;
+	border-radius: 9px;
+	font-size: 12px;
+}
+.timing {
+	margin-top: 6px;
+	flex-wrap: nowrap;
+}
+.timing .m-choice {
+	flex: 1;
+	min-height: 30px;
+	padding: 2px 0;
+	border-radius: 18px;
+	background: #f6f7f6;
+}
+.timing .m-choice.selected {
+	background: #4ca780;
+	color: #fff;
+	border-color: #4ca780;
+}
+.guide-button {
+	min-height: 27px;
+	padding: 3px 8px;
+	font-size: 10px;
+	flex-shrink: 0;
+}
+.center-link {
+	align-self: center;
+	min-height: 32px;
 }
 </style>

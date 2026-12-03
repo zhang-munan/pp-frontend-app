@@ -1,12 +1,32 @@
 <template>
-	<MPage :title="title" back>
-		<view v-if="pet" class="m-card m-row pet-badge"
+	<MPage :title="title" :layout="recordLayout" back>
+		<view v-if="error" class="m-error" @tap="load">{{ error }} · 点击重试</view>
+		<MDewormRecords
+			v-if="curType === 1"
+			:pet="pet"
+			:records="records"
+			:loading="loading"
+			@add="openForm"
+			@edit="edit"
+			@remove="remove"
+		/>
+		<MMedicalRecords
+			v-else-if="curType === 4"
+			:pet="pet"
+			:records="records"
+			:loading="loading"
+			:error="error"
+			@add="openForm"
+			@edit="edit"
+			@remove="remove"
+		/>
+		<template v-else>
+		<view v-if="pet && curType !== 0" class="m-card m-row pet-badge"
 			><image class="m-avatar" :src="photo(pet, 'pet')" mode="aspectFill" /><view
 				class="m-name"
 				>{{ pet.name }}</view
 			><text v-if="pet.id < 0" class="m-sub">示例档案</text></view
 		>
-		<view v-if="error" class="m-error" @tap="load">{{ error }} · 点击重试</view>
 		<template v-if="curType === 2"
 			><view class="m-card"
 				><view class="m-sub">当前体重</view
@@ -24,13 +44,8 @@
 					>
 						{{ p.name }}
 					</button></view
-				><image
-					v-if="chartSrc"
-					class="weight-chart"
-					:src="chartSrc"
-					mode="aspectFit"
-				/><view v-else class="m-empty m-sub">记录体重后，在这里看见成长的轨迹</view
-				><view
+				><MWeightChart :records="all" :days="period" :band="range?.range || null" />
+				<view
 					class="m-sub"
 					:class="{
 						'm-amber': range?.status === 'low' || range?.status === 'high',
@@ -47,14 +62,23 @@
 				></view
 			></template
 		>
-		<view v-if="curType === 0 && nextVaccine" class="m-card next-card m-row"
-			><MIcon name="calendar" color="amber" :size="30" /><view class="m-grow"
-				><view class="m-name">下一针：{{ nextVaccine.itemName }}</view
-				><view class="m-amber next-date">{{ nextVaccine.nextDate }}</view
-				><view class="m-sub">按时接种，守护{{ pet?.name || "TA" }}的健康</view></view
-			></view
-		>
-		<view class="record-filters"
+		<view v-if="curType === 0 && pet" class="vaccine-hero">
+			<view class="vaccine-portrait">
+				<image class="vaccine-photo" :src="vaccinePhoto" mode="aspectFill" @error="failedPhoto = vaccinePhoto" />
+			</view>
+			<view class="vaccine-reminder">
+				<view class="vaccine-reminder-top">
+					<MIcon name="calendar" color="amber" :size="27" />
+					<view class="m-grow">
+						<view class="vaccine-reminder-title">{{ nextVaccine ? "下一针：" + nextVaccine.itemName : "下一针" }}</view>
+						<view v-if="nextVaccine" class="vaccine-next-date">{{ nextVaccine.nextDate }}</view>
+						<view v-else class="vaccine-no-date">{{ loading ? "正在加载…" : "暂无接种安排" }}</view>
+					</view>
+				</view>
+				<view class="vaccine-reminder-copy">按时接种，守护{{ pet.name }}的健康和更长久的陪伴。</view>
+			</view>
+		</view>
+		<view v-if="curType !== 0" class="record-filters"
 			><button
 				v-for="f in filters"
 				:key="f.type"
@@ -65,15 +89,41 @@
 				{{ f.name }}
 			</button></view
 		>
-		<view class="m-card"
-			><view class="m-heading">{{ curType === 2 ? "历史记录" : curType === 0 ? "接种历史" : title }}</view
-			><view v-if="loading" class="m-note">正在加载…</view
+		<view v-if="curType === 0" class="vaccine-heading">接种历史</view>
+		<view :class="curType === 0 ? 'vaccine-timeline' : 'm-card'"
+			><view v-if="curType !== 0" class="m-heading">{{ curType === 2 ? "历史记录" : title }}</view
+			><view v-if="loading && (curType !== 0 || !records.length)" class="m-note">正在加载…</view
 			><view v-if="!records.length && !loading" class="m-empty"
 				><image :src="asset('cat-leaves.png')" mode="aspectFit" /><view class="m-sub"
 					>还没有记录，从今天开始记下关心</view
 				></view
-			><view v-for="r in records" :key="r.id" class="history-item"
-				><button
+			><view v-for="(r, i) in records" :key="r.id" :class="curType === 0 ? 'vaccine-record' : 'history-item'">
+				<template v-if="curType === 0">
+					<view class="vaccine-stem" :class="{ 'vaccine-stem-last': i === records.length - 1 }" />
+					<view class="vaccine-marker"><MIcon name="check" color="white" :size="15" /></view>
+					<button
+						class="m-plain vaccine-record-toggle"
+						:aria-expanded="expanded === r.id"
+						:aria-label="(expanded === r.id ? '收起' : '展开') + r.itemName"
+						@tap="expanded = expanded === r.id ? 0 : r.id"
+					>
+						<view class="vaccine-record-top">
+							<view class="vaccine-name">{{ r.itemName }}</view>
+							<text class="vaccine-status">已完成</text>
+						</view>
+						<view class="vaccine-record-dates">
+							<view>{{ r.occurDate }}</view>
+							<view v-if="r.nextDate && !r.closed" class="vaccine-followup">下次接种：{{ r.nextDate }}</view>
+						</view>
+						<view class="vaccine-chevron" :class="{ 'vaccine-chevron-open': expanded === r.id }" />
+					</button>
+					<view class="vaccine-clinic">
+						<MIcon name="medical" color="muted" :size="24" />
+						<text :class="{ 'vaccine-clinic-missing': !r.hospital }">{{ r.hospital || "未填写接种医院" }}</text>
+					</view>
+				</template>
+				<button
+					v-else
 					class="m-plain m-between history-main"
 					@tap="expanded = expanded === r.id ? 0 : r.id"
 				>
@@ -92,8 +142,9 @@
 				><view v-if="expanded === r.id" class="record-details"
 					><view v-if="r.subType" class="m-sub">类型：{{ r.subType }}</view
 					><view v-if="r.dosage" class="m-sub">用量：{{ r.dosage }}</view
-					><view v-if="r.hospital" class="m-sub">医院：{{ r.hospital }}</view
+					><view v-if="r.hospital && curType !== 0" class="m-sub">医院：{{ r.hospital }}</view
 					><view v-if="r.diagnosis" class="m-sub">诊断：{{ r.diagnosis }}</view
+					><view v-if="curType === 0 && r.cost != null" class="m-sub">费用：¥{{ Number(r.cost) }}</view
 					><view class="m-sub">{{ r.remark || "暂无备注" }}</view
 					><view v-if="r.photos?.length" class="detail-photos"
 						><image
@@ -109,25 +160,30 @@
 				></view
 			></view
 		>
-		<button class="m-button full" @tap="openForm">
+		<view v-if="curType === 0" class="vaccine-actions">
+			<button class="m-button vaccine-add" @tap="openForm">
+				<MIcon name="edit" color="white" :size="18" />记一笔
+			</button>
+			<button v-if="pet && pet.id > 0" class="m-button vaccine-export" @tap="open('vaccine-book', 'petId=' + petId)">
+				<MIcon name="crown" color="amber" :size="19" />导出疫苗本
+			</button>
+		</view>
+		<button v-else class="m-button full" @tap="openForm">
 			{{ curType === 2 ? "记录体重" : "记一笔" + HEALTH_TYPE_NAMES[curType] }}
 		</button>
 		<button v-if="curType === 2" class="m-button outline full extra-btn" @tap="loadAnalysis">
 			<MIcon name="crown" color="amber" :size="18" />Plus 高级分析
 		</button>
-		<button
-			v-if="curType === 0 && pet && pet.id > 0"
-			class="m-button outline full extra-btn"
-			@tap="open('vaccine-book', `petId=${pet.id}`)"
-		>
-			<MIcon name="crown" color="amber" :size="18" />导出疫苗本
-		</button>
+		</template>
 	</MPage>
 </template>
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
+import MWeightChart from "@/components/MWeightChart.uvue";
+import MDewormRecords from "@/components/MDewormRecords.uvue";
+import MMedicalRecords from "@/components/MMedicalRecords.uvue";
 import {
 	healthList,
 	removeHealthRecord,
@@ -138,22 +194,25 @@ import {
 	type WeightRange,
 	type WeightAnalysis
 } from "@/api/pet";
-import { useMaoyu, asset, photo, open, demoRecords, daysFromToday, requireLogin } from "@/composables/maoyu";
+import { useMaoyu, asset, photo, open, demoRecords, requireLogin } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
+import { sortedWeights } from "@/utils/weight-chart";
 const { visiblePets, refresh } = useMaoyu(),
 	petId = ref(0),
 	curType = ref(2),
 	all = ref<PetHealth[]>([]),
 	loading = ref(false),
 	error = ref(""),
+	failedPhoto = ref(""),
 	expanded = ref(0),
-	period = ref(30),
+	period = ref(0),
 	range = ref<WeightRange | null>(null),
 	analysis = ref<WeightAnalysis | null>(null);
 const periods = [
 	{ name: "周", days: 7 },
 	{ name: "月", days: 30 },
-	{ name: "年", days: 365 }
+	{ name: "年", days: 365 },
+	{ name: "全部", days: 0 }
 ];
 const filters = computed(() =>
 	pet.value && pet.value.species > 1
@@ -167,6 +226,16 @@ const pet = computed(() => visiblePets.value.find((p) => p.id === petId.value)),
 	title = computed(() =>
 		curType.value === 2 ? "体重曲线" : HEALTH_TYPE_NAMES[curType.value] + "记录"
 	);
+const recordLayout = computed(() => {
+	if (curType.value === 0) return "vaccine-page";
+	if (curType.value === 1) return "deworm-records-page";
+	return curType.value === 4 ? "medical-page" : "";
+});
+const vaccinePhoto = computed(() => {
+	const fallback = asset("cat-avatar.jpg");
+	const src = pet.value?.avatar ? photo(pet.value, "pet") : fallback;
+	return src === failedPhoto.value ? fallback : src;
+});
 const records = computed(() =>
 	all.value
 		.filter((r) => r.type === curType.value)
@@ -177,11 +246,7 @@ const nextVaccine = computed(() =>
 		.filter((r) => r.type === 0 && !r.closed && r.nextDate)
 		.sort((a, b) => (a.nextDate || "").localeCompare(b.nextDate || ""))[0]
 );
-const weights = computed(() =>
-	all.value
-		.filter((r) => r.type === 2 && Number(r.value) > 0)
-		.sort((a, b) => a.occurDate.localeCompare(b.occurDate))
-);
+const weights = computed(() => sortedWeights(all.value));
 const weightChange = computed(() => {
 	const w = weights.value;
 	if (w.length < 2) return "持续记录，关注每一次变化";
@@ -193,38 +258,11 @@ const trendText = computed(() => {
 	if (!a?.enough) return "";
 	return a.trend === "up" ? "上升趋势" : a.trend === "down" ? "下降趋势" : "基本稳定";
 });
-const chartSrc = computed(() => {
-	const w = weights.value.filter((r) => (daysFromToday(r.occurDate) || 0) >= -period.value);
-	if (!w.length) return "";
-	const band = range.value?.range;
-	const vals = w.map((r) => Number(r.value));
-	if (band) vals.push(band.min, band.max);
-	const min = Math.max(0, Math.min(...vals) - 0.2),
-		max = Math.max(...vals) + 0.2;
-	const y = (v: number) => 160 - ((v - min) / (max - min)) * 120;
-	const points = w.map((r, i) => ({
-		x: 34 + (w.length === 1 ? 125 : (i * 250) / (w.length - 1)),
-		y: y(Number(r.value)),
-		r
-	}));
-	let svg =
-		'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="210" viewBox="0 0 320 210">';
-	if (band) {
-		svg += `<rect x="32" y="${y(band.max)}" width="272" height="${y(band.min) - y(band.max)}" fill="#e3f3e8"/><text x="300" y="${y(band.max) + 12}" text-anchor="end" font-size="10" fill="#48aa7b">参考区间</text>`;
-	}
-	for (let i = 0; i < 4; i++) {
-		const gy = 40 + i * 40;
-		svg += `<path d="M32 ${gy}H304" stroke="#e3e8e2" stroke-dasharray="4 4"/><text x="0" y="${gy + 4}" font-size="10" fill="#88918a">${(max - (i * (max - min)) / 3).toFixed(1)}</text>`;
-	}
-	svg += `<polyline points="${points.map((p) => p.x + "," + p.y).join(" ")}" fill="none" stroke="#48aa7b" stroke-width="2.5"/>`;
-	points.forEach((p, i) => {
-		svg += `<circle cx="${p.x}" cy="${p.y}" r="4" fill="#48aa7b" stroke="white"/><text x="${p.x}" y="${p.y - 10}" text-anchor="middle" font-size="11" fill="#33453a">${p.r.value}</text>`;
-		if (w.length <= 6 || i === 0 || i === w.length - 1)
-			svg += `<text x="${p.x}" y="186" text-anchor="middle" font-size="10" fill="#88918a">${p.r.occurDate.slice(5)}</text>`;
-	});
-	return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg + "</svg>");
-});
 function changeType(type: number) {
+	if (type === 0 || type === 1 || type === 4) {
+		open("pet-records", "petId=" + petId.value + "&type=" + type);
+		return;
+	}
 	curType.value = type;
 	expanded.value = 0;
 }
@@ -327,22 +365,207 @@ onShow(load);
 	background: #48aa7b;
 	color: #fff;
 }
-.weight-chart {
-	width: 100%;
-	height: 220px;
-}
 .report-line {
 	font-size: 14px;
 	line-height: 1.8;
 	color: #33453a;
 }
-.next-card {
-	gap: 12px;
-	background: #fff8e6;
+.vaccine-hero {
+	display: flex;
+	flex-direction: row;
+	gap: 9px;
+	padding: 8px 9px;
+	background: #fdfefd;
+	border-radius: 13px;
 }
-.next-date {
+.vaccine-portrait {
+	position: relative;
+	width: 43%;
+	min-height: 133px;
+	border-radius: 8px;
+	overflow: hidden;
+	background: #edf0ea;
+}
+.vaccine-photo {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+}
+.vaccine-reminder {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	gap: 13px;
+	padding: 15px;
+	background: #fcf7e8;
+	border-radius: 11px;
+}
+.vaccine-reminder-top {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-start;
+	gap: 10px;
+}
+.vaccine-reminder-title {
+	font-size: 14px;
+	font-weight: 650;
+	line-height: 1.35;
+}
+.vaccine-next-date {
+	margin-top: 3px;
+	font-size: 16px;
+	font-weight: 550;
+	line-height: 1.35;
+	color: #cf900c;
+}
+.vaccine-no-date,
+.vaccine-reminder-copy {
+	font-size: 12px;
+	line-height: 1.45;
+	color: #6f7476;
+}
+.vaccine-heading {
+	margin: 19px 2px 12px;
+	font-weight: 700;
+	font-size: 19px;
+	line-height: 1.45;
+}
+.vaccine-timeline {
+	padding-bottom: 22px;
+}
+.vaccine-record {
+	position: relative;
+	overflow: visible;
+	margin-bottom: 16px;
+	padding: 15px 14px 14px 54px;
+	background: #fdfefd;
+	border-radius: 13px;
+}
+.vaccine-record:last-child {
+	margin-bottom: 0;
+}
+.vaccine-stem {
+	position: absolute;
+	left: 23px;
+	top: 24px;
+	bottom: -41px;
+	width: 1px;
+	background: #28a46a;
+	z-index: 1;
+}
+.vaccine-stem-last {
+	bottom: 42px;
+}
+.vaccine-marker {
+	position: absolute;
+	top: 12px;
+	left: 12px;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 23px;
+	height: 23px;
+	border-radius: 50%;
+	background: #40a77e;
+}
+.vaccine-record-toggle {
+	position: relative;
+	display: block;
+	width: 100%;
+	text-align: left;
+}
+.vaccine-record-top {
+	display: flex;
+	flex-direction: row;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 8px;
+}
+.vaccine-name {
+	flex: 1;
+	min-width: 0;
 	font-size: 18px;
-	font-weight: 600;
+	font-weight: 700;
+	line-height: 1.35;
+}
+.vaccine-status {
+	flex-shrink: 0;
+	padding: 3px 12px;
+	background: #dcefe5;
+	color: #087b49;
+	border-radius: 20px;
+	font-size: 12px;
+	font-weight: 650;
+	line-height: 1.45;
+}
+.vaccine-record-dates {
+	padding-right: 18px;
+	margin-top: 2px;
+	font-size: 14px;
+	line-height: 1.5;
+	color: #6d7380;
+}
+.vaccine-followup {
+	margin-top: 4px;
+}
+.vaccine-chevron {
+	position: absolute;
+	right: 3px;
+	bottom: 4px;
+	width: 8px;
+	height: 8px;
+	border-right: 1.5px solid #737984;
+	border-bottom: 1.5px solid #737984;
+	transform: rotate(45deg);
+}
+.vaccine-chevron-open {
+	transform: rotate(225deg);
+}
+.vaccine-clinic {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 10px;
+	min-height: 43px;
+	margin-top: 10px;
+	padding-top: 8px;
+	border-top: 1px solid #e9eaed;
+	font-size: 13px;
+}
+.vaccine-clinic-missing {
+	color: #777d88;
+}
+.vaccine-record .record-details {
+	margin-top: 8px;
+	margin-bottom: 0;
+}
+.vaccine-actions {
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: 10px;
+	margin-top: auto;
+	padding: 0 2px;
+}
+.vaccine-actions .vaccine-add,
+.vaccine-actions .vaccine-export {
+	min-height: 45px;
+	border-radius: 16px;
+	border-color: #43a67d;
+	font-size: 16px;
+}
+.vaccine-actions .vaccine-add {
+	background: #43a67d;
+	color: #fff;
+}
+.vaccine-actions .vaccine-export {
+	background: transparent;
+	color: #238d66;
 }
 .record-filters {
 	display: flex;

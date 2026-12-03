@@ -4,6 +4,17 @@ import { request, upload } from "@/.cool";
 const LOGIN_PREFIX = '/app/user/login'
 const INFO_PREFIX = '/app/user/info'
 
+/** 读取后端验证码模式，不在客户端决定是否允许固定验证码。 */
+export async function getSmsConfig(): Promise<{ useRealCode: boolean }> {
+  const result = await request({
+    url: `${LOGIN_PREFIX}/smsConfig`,
+    method: 'GET',
+    header: { Authorization: null },
+  })
+  if (typeof result?.useRealCode !== 'boolean') throw new Error('验证码配置加载失败')
+  return result
+}
+
 /** 登录返回的 token 信息 */
 export interface LoginToken {
   /** 访问 token */
@@ -95,7 +106,7 @@ export function loginByPassword(phone: string, password: string) {
 }
 
 /** 小程序手机号一键登录 */
-export function loginByMiniPhone(data: { code: string, encryptedData: string, iv: string }) {
+export function loginByMiniPhone(data: { code: string, phoneCode: string }) {
   return request({
     url: `${LOGIN_PREFIX}/miniPhone`,
     method: 'POST',
@@ -118,7 +129,7 @@ export function loginByMini(data: { code: string, encryptedData: string, iv: str
   })
 }
 
-/** 小程序 code 静默登录（失败不弹提示，保持游客态） */
+/** 已绑定手机号的小程序账号恢复登录；未绑定时需走 loginByMiniPhone。 */
 export function loginByMiniCode(code: string) {
   return request({
     url: `${LOGIN_PREFIX}/miniCode`,
@@ -170,7 +181,7 @@ export function bindPhone(phone: string, smsCode: string, promotionCode?: string
 }
 
 /** 为当前静默登录用户绑定微信授权手机号 */
-export function bindMiniPhone(data: { code: string, encryptedData: string, iv: string, promotionCode?: string }) {
+export function bindMiniPhone(data: { code: string, phoneCode: string, promotionCode?: string }) {
   return request({
     url: `${LOGIN_PREFIX}/bindMiniPhone`,
     method: 'POST',
@@ -196,10 +207,10 @@ export function updatePerson(data: Partial<UserInfo>) {
 }
 
 /**
- * 上传个人头像。OSS 对象存储路径：maoyu/user/avatar/XXX.png。
+ * 上传个人头像。
  */
 export function uploadUserAvatar(filePath: string): Promise<string> {
-  return upload(filePath, { prefixPath: 'maoyu/user/avatar' })
+  return upload(filePath, { purpose: 'avatar' })
 }
 
 /** 注销账号 */

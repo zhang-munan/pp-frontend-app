@@ -1,15 +1,20 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from "vue";
-import {
-	bindMiniPhone,
-	bindPhone,
-	getCaptcha,
-	getCaptchaImageSrc,
-	sendSmsCode
-} from "@/api/user";
+import { bindMiniPhone, bindPhone, getCaptcha, getCaptchaImageSrc, sendSmsCode } from "@/api/user";
+import MPage from "@/components/MPage.uvue";
 import { useStore } from "@/.cool";
+import { useSmsMode } from "@/composables/sms-mode";
+import { errorMessage } from "@/utils/error";
+import { asset } from "@/utils/assets";
+// #ifdef MP-WEIXIN
+import { getMiniPhoneCredentials } from "@/utils/wechat-phone";
+// #endif
+
+const { useRealCode, modeReady, modeError, loadSmsMode } = useSmsMode();
+onLoad(loadSmsMode);
 
 const { user } = useStore();
+const hasPhone = computed(() => !!user.info.value?.phone);
 
 const phone = ref("");
 const smsCode = ref("");
@@ -40,6 +45,7 @@ function startCountdown() {
 }
 
 async function refreshCaptcha() {
+	if (!modeReady.value || !useRealCode.value) return;
 	try {
 		captchaLoading.value = true;
 		const res = await getCaptcha({ width: 150, height: 50, color: "#fe8973" });
@@ -52,6 +58,7 @@ async function refreshCaptcha() {
 }
 
 async function onGetSmsCode() {
+	if (!modeReady.value || !useRealCode.value) return;
 	if (countdown.value > 0) return;
 	if (!isValidPhone(phone.value)) {
 		uni.showToast({ title: "请输入正确的手机号", icon: "none" });
@@ -63,6 +70,7 @@ async function onGetSmsCode() {
 }
 
 async function confirmCaptcha() {
+	if (!modeReady.value || !useRealCode.value) return;
 	if (!captchaCode.value) {
 		uni.showToast({ title: "请输入图片验证码", icon: "none" });
 		return;
@@ -82,12 +90,14 @@ async function confirmCaptcha() {
 }
 
 async function finishChange() {
+	const message = hasPhone.value ? "手机号已换绑" : "手机号已绑定";
 	await user.get();
-	uni.showToast({ title: "手机号已换绑", icon: 'none' });
-	setTimeout(() => uni.navigateBack(), 600);
+	uni.showToast({ title: message, icon: "none" });
+	setTimeout(goBack, 600);
 }
 
 async function handleSmsChange() {
+	if (!modeReady.value || loading.value) return;
 	if (!isValidPhone(phone.value)) {
 		uni.showToast({ title: "请输入正确的手机号", icon: "none" });
 		return;
@@ -108,46 +118,26 @@ async function handleSmsChange() {
 }
 
 // #ifdef MP-WEIXIN
-const loginCode = ref("");
-
-function wxLogin(): Promise<string> {
-	return new Promise((resolve, reject) => {
-		uni.login({ provider: "weixin", success: (res) => resolve(res.code), fail: reject });
-	});
-}
-
-async function refreshLoginCode() {
-	try {
-		loginCode.value = await wxLogin();
-	} catch {
-		loginCode.value = "";
-	}
-}
-
 async function handleWxPhone(e: any) {
-	if (e?.detail?.errMsg !== "getPhoneNumber:ok") {
-		uni.showToast({ title: "已取消微信授权", icon: "none" });
-		return;
-	}
+	if (loading.value) return;
 	try {
 		loading.value = true;
-		const code = loginCode.value || (await wxLogin());
-		const token = await bindMiniPhone({
-			code,
-			encryptedData: e.detail.encryptedData,
-			iv: e.detail.iv
-		});
-		if (!token) throw new Error("登录信息获取失败");
+		const credentials = await getMiniPhoneCredentials(e?.detail);
+		const token = await bindMiniPhone(credentials);
+		if (!token?.token) throw new Error("登录信息获取失败");
 		user.setToken(token);
 		await finishChange();
+	} catch (error) {
+		uni.showToast({ title: errorMessage(error), icon: "none" });
 	} finally {
 		loading.value = false;
-		refreshLoginCode();
 	}
 }
-
-onShow(() => refreshLoginCode());
 // #endif
+
+function goBack() {
+	uni.navigateBack({ fail: () => uni.redirectTo({ url: "/package-user/account-settings" }) });
+}
 
 onUnmounted(() => {
 	if (countdownTimer) clearInterval(countdownTimer);
@@ -155,154 +145,192 @@ onUnmounted(() => {
 </script>
 
 <template>
-	<view class="min-h-[100vh] bg-[#fffaf7] text-[#3a2420]">
-		<cl-topbar title="换绑手机号" safeAreaTop fixed backgroundColor="#fffaf7" />
-
-		<scroll-view scroll-y class="h-[calc(100vh-112rpx)]" :show-scrollbar="false">
-			<view class="px-[34rpx] pt-[56rpx]">
-				<view
-					class="flex h-[96rpx] w-[96rpx] items-center justify-center rounded-[30rpx] bg-[#fff0eb]"
-				>
-					<cl-icon
-						name="smartphone-line"
-						:size="30"
-						:pt="{ className: 'text-[#fe8973]' }"
-					/>
-				</view>
-				<text class="mt-[28rpx] block text-[44rpx] font-[800] leading-[58rpx]"
-					>绑定新的手机号</text
-				>
-				<text class="mt-[12rpx] block text-[26rpx] text-[#9b756a] leading-[38rpx]"
-					>换绑后将使用新手机号登录和接收服务通知</text
-				>
-
-				<view
-					class="mt-[42rpx] rounded-[28rpx] bg-white py-[34rpx] shadow-[0_16rpx_46rpx_#7846301f]"
-				>
-					<!-- #ifdef MP-WEIXIN -->
-					<cl-button
-						class="w-full"
-						size="large"
-						type="success"
-						icon="wechat-fill"
-						open-type="getPhoneNumber"
-						:loading="loading"
-						:pt="{
-							className: '!h-[86rpx] !rounded-[24rpx] !border-[#55b84e] !bg-[#55b84e]'
-						}"
-						@getphonenumber="handleWxPhone"
-					>
-						一键换绑
-					</cl-button>
-					<view class="mt-[36rpx] flex flex-row items-center">
-						<view class="h-[1rpx] flex-1 bg-[#e8d8d0]" />
-						<text class="px-[34rpx] text-[24rpx] text-[#9a8077]">或使用验证码</text>
-						<view class="h-[1rpx] flex-1 bg-[#e8d8d0]" />
-					</view>
-					<!-- #endif -->
-
-					<view
-						class="mt-[24rpx] h-[78rpx] flex flex-row items-center border-[1px] border-solid border-[#eadbd5] rounded-[16rpx] bg-[#fffdfc] px-[26rpx]"
-					>
-						<text class="text-[30rpx]">+86</text>
-						<view class="mx-[24rpx] h-[34rpx] w-[1rpx] bg-[#eee2de]" />
-						<input
-							v-model="phone"
-							class="h-[70rpx] flex-1 text-[28rpx]"
-							placeholder="请输入新的手机号"
-							placeholder-class="text-[#b9aaa4]"
-							type="number"
-							:maxlength="11"
-						/>
-					</view>
-
-					<view
-						class="mt-[22rpx] h-[78rpx] flex flex-row items-center border-[1px] border-solid border-[#eadbd5] rounded-[16rpx] bg-[#fffdfc] px-[26rpx]"
-					>
-						<input
-							v-model="smsCode"
-							class="h-[70rpx] flex-1 text-[28rpx]"
-							placeholder="请输入验证码"
-							placeholder-class="text-[#b9aaa4]"
-							type="number"
-							:maxlength="6"
-						/>
-						<cl-button
-							size="small"
-							type="light"
-							border
-							color="#fe8973"
-							:disabled="countdown > 0"
-							:pt="{
-								className:
-									'!h-[52rpx] min-w-[156rpx] !rounded-[18rpx] !border-[#ffc5bc] !bg-[#fff8f6] px-[16rpx]'
-							}"
-							@click="onGetSmsCode"
-						>
-							{{ sendBtnText }}
-						</cl-button>
-					</view>
-
-					<cl-button
-						size="large"
-						class="mt-[30rpx]"
-						:loading="loading"
-						@click="handleSmsChange"
-						>确认换绑</cl-button
-					>
-				</view>
-			</view>
-		</scroll-view>
-
-		<view
-			v-if="showCaptcha"
-			class="fixed inset-[0rpx] z-[30] flex flex-row items-center justify-center bg-[#2c1e1947] px-[84rpx]"
-		>
-			<view
-				class="w-full rounded-[22rpx] bg-[#fffefa] px-[36rpx] py-[36rpx] shadow-[0_18rpx_58rpx_#492a2038]"
+	<MPage :title="hasPhone ? '换绑手机号' : '绑定手机'" back layout="mine-design-page">
+		<view class="phone-head">
+			<image
+				class="phone-shield"
+				:src="asset('mine-design/phone-shield.webp')"
+				mode="aspectFit"
+			/>
+			<view class="phone-title"
+				>{{ hasPhone ? "绑定新的手机号" : "绑定手机号"
+				}}<text v-if="!hasPhone" class="phone-optional">可选</text></view
 			>
-				<text class="block text-center text-[34rpx] font-[800]">请输入图片验证码</text>
-				<view class="mt-[28rpx] flex flex-row items-center gap-[18rpx]">
+			<view class="m-sub">{{
+				hasPhone ? "换绑后使用新手机号登录及接收通知。" : "方便接收重要账户通知。"
+			}}</view>
+		</view>
+		<view class="phone-row"
+			><text class="dial-code">+86</text
+			><input
+				v-model="phone"
+				type="number"
+				:maxlength="11"
+				placeholder="请输入手机号"
+				aria-label="手机号"
+		/></view>
+		<view class="phone-row">
+			<input
+				v-model="smsCode"
+				type="number"
+				:maxlength="6"
+				placeholder="请输入验证码"
+				aria-label="短信验证码"
+			/>
+			<button
+				v-if="useRealCode"
+				class="m-plain sms-send"
+				:disabled="!modeReady || countdown > 0"
+				@tap="onGetSmsCode"
+			>
+				{{ sendBtnText }}
+			</button>
+			<text v-else-if="modeReady" class="m-sub">测试验证码 9999</text>
+		</view>
+		<view v-if="modeError" class="m-error" @tap="loadSmsMode">{{ modeError }} · 点击重试</view>
+		<button
+			class="m-button full phone-primary"
+			:disabled="!modeReady || loading"
+			@tap="handleSmsChange"
+		>
+			{{ loading ? "处理中…" : hasPhone ? "确认换绑" : "确认绑定" }}
+		</button>
+		<!-- #ifdef MP-WEIXIN -->
+		<button
+			class="m-button outline full"
+			open-type="getPhoneNumber"
+			:disabled="loading"
+			@getphonenumber="handleWxPhone"
+		>
+			使用微信手机号
+		</button>
+		<!-- #endif -->
+		<button class="m-button outline full phone-skip" @tap="goBack">
+			{{ hasPhone ? "取消" : "暂时跳过" }}
+		</button>
+		<view v-if="showCaptcha" class="captcha-mask" @tap="showCaptcha = false">
+			<view class="m-card captcha-dialog" @tap.stop>
+				<view class="m-heading">请输入图片验证码</view>
+				<view class="m-row captcha-row">
 					<input
 						v-model="captchaCode"
-						class="h-[80rpx] flex-1 border-[1px] border-[#eadbd5] rounded-[16rpx] px-[24rpx] text-[28rpx]"
+						class="m-input m-grow"
 						placeholder="图片验证码"
+						maxlength="8"
 					/>
-					<view
-						class="h-[80rpx] w-[200rpx] overflow-hidden border-[1px] border-[#eadbd5] rounded-[16rpx]"
-						@click="refreshCaptcha"
+					<button
+						class="m-plain captcha-image"
+						aria-label="刷新图片验证码"
+						@tap="refreshCaptcha"
 					>
-						<image
-							v-if="captchaImg"
-							:src="captchaImg"
-							mode="aspectFit"
-							class="h-full w-full"
-						/>
-						<text
+						<image v-if="captchaImg" :src="captchaImg" mode="aspectFit" /><text
 							v-else
-							class="block pt-[22rpx] text-center text-[22rpx] text-[#b9aaa4]"
 							>{{ captchaLoading ? "加载中…" : "点击刷新" }}</text
 						>
-					</view>
+					</button>
 				</view>
-				<text class="mt-[14rpx] block text-[22rpx] text-[#9a8178]"
-					>看不清？点击图片刷新</text
+				<view class="m-sub">看不清？点击图片刷新</view>
+				<view class="m-row captcha-actions"
+					><button class="m-button outline m-grow" @tap="showCaptcha = false">取消</button
+					><button class="m-button m-grow" @tap="confirmCaptcha">确认发送</button></view
 				>
-				<view class="mt-[28rpx] flex flex-row gap-[18rpx]">
-					<button
-						class="h-[72rpx] flex-1 border-[1px] border-[#e3d3cc] rounded-[18rpx] bg-white p-[0rpx] text-[28rpx] leading-[72rpx]"
-						@click="showCaptcha = false"
-					>
-						取消
-					</button>
-					<button
-						class="h-[72rpx] flex-1 border-[0rpx] rounded-[18rpx] bg-[#fe8973] p-[0rpx] text-[28rpx] text-white leading-[72rpx]"
-						@click="confirmCaptcha"
-					>
-						确认发送
-					</button>
-				</view>
 			</view>
 		</view>
-	</view>
+	</MPage>
 </template>
+<style scoped>
+.phone-head {
+	text-align: center;
+	padding-top: 49px;
+	padding-bottom: 36px;
+}
+.phone-shield {
+	width: 46px;
+	height: 47px;
+	margin-bottom: 12px;
+}
+.phone-title {
+	font-size: 24px;
+	font-weight: 700;
+	margin-bottom: 5px;
+}
+.phone-optional {
+	color: #439b76;
+	background: #edf6ee;
+	border-radius: 8px;
+	font-size: 11px;
+	padding: 2px 7px;
+	margin-left: 7px;
+	vertical-align: middle;
+}
+.phone-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 11px;
+	min-height: 55px;
+	padding: 0 14px;
+	background: #fff;
+	border: 1px solid #eeefed;
+	border-radius: 10px;
+	margin-bottom: 12px;
+}
+.phone-row input {
+	flex: 1;
+	min-width: 0;
+	font-size: 15px;
+	height: 46px;
+}
+.dial-code {
+	border-right: 1px solid #eeefed;
+	padding-right: 11px;
+}
+.sms-send {
+	color: #369d76;
+	font-size: 12px;
+	border-left: 1px solid #eeefed;
+	padding-left: 11px;
+	min-height: 32px;
+}
+.phone-primary {
+	border-radius: 11px;
+}
+.phone-skip {
+	border-radius: 11px;
+	border-color: #dadee0;
+	color: #465059;
+}
+.captcha-mask {
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	background: #0005;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	padding: 24px;
+}
+.m-card.captcha-dialog {
+	width: 335px;
+	max-width: 100%;
+	padding: 17px;
+}
+.captcha-row {
+	margin: 12px 0 5px;
+	gap: 7px;
+}
+.captcha-image {
+	width: 103px;
+	height: 43px;
+	font-size: 11px;
+}
+.captcha-image image {
+	width: 100%;
+	height: 100%;
+}
+.captcha-actions {
+	margin-top: 14px;
+	gap: 7px;
+}
+</style>

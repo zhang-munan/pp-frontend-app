@@ -81,7 +81,7 @@ export function badges() {
 }
 
 /** 导出 xlsx，返回文件地址 */
-export function exportData(data: { scope: string; range: string; contents: string[] }) {
+export function exportData(data: { scope: string; range: string; contents: string[]; targetId?: number }) {
   return request<{ url: string; fileName: string; counts: Record<string, number> }>({
     url: '/app/care/export',
     method: 'POST',

@@ -1,0 +1,309 @@
+<template>
+	<MHealthPetBanner v-if="pet" :pet="pet" medical />
+	<view class="visit-search">
+		<MIcon name="search" color="muted" :size="20" />
+		<input
+			v-model="query"
+			class="m-grow"
+			type="text"
+			confirm-type="search"
+			aria-label="搜索就医记录"
+			placeholder="搜索就医记录（如：医院、项目、症状等）"
+			placeholder-class="visit-placeholder"
+		/>
+		<button v-if="query" class="m-plain visit-clear" aria-label="清空搜索" @tap="query = ''">
+			<MIcon name="close" color="muted" :size="14" />
+		</button>
+	</view>
+	<view class="visit-filters">
+		<picker aria-label="筛选就医年份" :range="yearLabels" :value="yearIndex" @change="selectYear(Number($event.detail.value))">
+			<view class="visit-year-pill">{{ selectedYear ? selectedYear + "年" : "全部年份" }}<view class="visit-caret" /></view>
+		</picker>
+	</view>
+
+	<view v-if="loading && !records.length" class="visit-empty">正在加载…</view>
+	<view v-else-if="!filtered.length && !error" class="visit-empty">
+		{{ query.trim() || selectedYear ? "没有符合条件的就医记录" : "暂无就医记录" }}
+	</view>
+	<view v-for="row in filtered" :key="row.record.id" class="visit-card">
+		<view class="visit-date">
+			<view class="visit-month-day">{{ row.monthDay }}</view>
+			<view>{{ row.year }}年</view>
+			<view>{{ row.week }}<text v-if="row.record.occurTime"> {{ row.record.occurTime }}</text></view>
+		</view>
+		<view class="m-grow visit-detail">
+			<button
+				class="m-plain visit-detail-toggle"
+				:aria-label="(expanded === row.record.id ? '收起' : '展开') + (row.record.hospital || row.record.itemName)"
+				:aria-expanded="expanded === row.record.id"
+				@tap="expanded = expanded === row.record.id ? 0 : row.record.id"
+			>
+				<text class="m-grow visit-hospital">{{ row.record.hospital || row.record.itemName }}</text>
+				<text v-if="row.record.cost != null" class="visit-cost">¥ {{ Number(row.record.cost) }}</text>
+				<view class="visit-chevron" :class="{ 'visit-chevron-open': expanded === row.record.id }" />
+			</button>
+			<view class="visit-tag">{{ row.project }}</view>
+			<view v-if="row.record.diagnosis" class="visit-description">{{ row.record.diagnosis }}</view>
+			<button
+				v-if="row.record.photos?.length"
+				class="m-plain visit-attachment"
+				aria-label="查看处方照片"
+				@tap="preview(row.record.photos)"
+			>
+				<view v-if="failedThumbnails.includes(row.record.photos[0])" class="visit-attachment-thumb visit-attachment-fallback">
+					<MIcon name="file" color="muted" :size="23" />
+				</view>
+				<image
+					v-else
+					class="visit-attachment-thumb"
+					:src="row.record.photos[0]"
+					mode="aspectFill"
+					@error="failedThumbnails.push(row.record.photos[0])"
+				/>
+				<view class="visit-attachment-label">
+					<view>处方照片</view>
+					<view v-if="failedThumbnails.includes(row.record.photos[0])" class="visit-attachment-count">缩略图暂不可用</view>
+					<view v-else-if="row.record.photos.length > 1" class="visit-attachment-count">共 {{ row.record.photos.length }} 张</view>
+				</view>
+			</button>
+			<view v-if="expanded === row.record.id" class="visit-expanded">
+				<view v-if="row.record.remark" class="visit-description">{{ row.record.remark }}</view>
+				<view v-if="row.record.id > 0" class="m-row visit-row-actions">
+					<button class="m-button small outline" @tap="emit('edit', row.record)">编辑</button>
+					<button class="m-button small soft" @tap="emit('remove', row.record)">删除</button>
+				</view>
+			</view>
+		</view>
+	</view>
+	<view class="visit-footer">
+		<button class="m-button visit-add" @tap="emit('add')">
+			<view class="visit-plus"><MIcon name="plus" :size="17" /></view>添加就医记录
+		</button>
+	</view>
+</template>
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import type { PetHealth, PetInfo } from "@/api/pet";
+import MHealthPetBanner from "./MHealthPetBanner.uvue";
+import MIcon from "./MIcon.uvue";
+
+const props = defineProps<{ pet?: PetInfo; records: PetHealth[]; loading: boolean; error: string }>();
+const emit = defineEmits<{ add: []; edit: [record: PetHealth]; remove: [record: PetHealth] }>();
+const query = ref("");
+const yearChoice = ref<string | null>(null);
+const expanded = ref(0);
+const failedThumbnails = ref<string[]>([]);
+const DAYS_OF_WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+const rows = computed(() => props.records.map((record) => {
+	const date = record.occurDate.slice(0, 10);
+	const parts = date.split("-");
+	const project = record.subType || (record.hospital && record.itemName !== record.hospital ? record.itemName : "就医");
+	return {
+		record,
+		year: parts[0],
+		monthDay: parts.length === 3 ? Number(parts[1]) + "月" + Number(parts[2]) + "日" : date,
+		week: DAYS_OF_WEEK[new Date(date + "T12:00:00").getDay()] || "",
+		project
+	};
+}));
+const years = computed(() => ["", ...Array.from(new Set(rows.value.map((row) => row.year).filter(Boolean))).sort().reverse()]);
+const selectedYear = computed(() => {
+	const choice = yearChoice.value;
+	if (choice != null && years.value.includes(choice)) return choice;
+	return years.value[1] || "";
+});
+const yearLabels = computed(() => years.value.map((year) => year ? year + "年" : "全部年份"));
+const yearIndex = computed(() => Math.max(0, years.value.indexOf(selectedYear.value)));
+const filtered = computed(() => {
+	const terms = query.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+	return rows.value.filter((row) => {
+		if (selectedYear.value && row.year !== selectedYear.value) return false;
+		const r = row.record;
+		const searchable = [r.hospital, r.itemName, row.project, r.diagnosis, r.remark, r.occurDate].join(" ").toLowerCase();
+		return terms.every((term) => searchable.includes(term));
+	});
+});
+watch(filtered, (records) => {
+	if (!records.some((row) => row.record.id === expanded.value)) expanded.value = 0;
+});
+function selectYear(index: number) {
+	yearChoice.value = years.value[index] || "";
+}
+function preview(urls: string[]) {
+	uni.previewImage({ urls, current: 0 });
+}
+</script>
+<style scoped>
+.visit-search {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+	min-height: 42px;
+	padding: 0 11px;
+	border: 1px solid #dce0e5;
+	border-radius: 12px;
+	color: #202735;
+	font-size: 12px;
+}
+.visit-placeholder { color: #727b8c; }
+.visit-search .visit-clear {
+	min-height: 30px;
+	padding: 0 2px;
+}
+.visit-filters {
+	display: flex;
+	flex-direction: row;
+	justify-content: flex-end;
+	margin: 10px 0 8px;
+}
+.visit-year-pill {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 14px;
+	min-height: 32px;
+	border-radius: 18px;
+	background: #e3f1eb;
+	color: #23775d;
+	font-size: 13px;
+	font-weight: 600;
+}
+.visit-caret {
+	width: 0;
+	height: 0;
+	border-top: 5px solid #397f6a;
+	border-right: 4px solid transparent;
+	border-left: 4px solid transparent;
+}
+.visit-empty {
+	padding: 22px 12px;
+	background: #fdfefd;
+	border-radius: 13px;
+	text-align: center;
+	color: #747e8d;
+	font-size: 12px;
+}
+.visit-card {
+	display: flex;
+	flex-direction: row;
+	align-items: stretch;
+	gap: 12px;
+	margin-bottom: 11px;
+	padding: 15px 13px;
+	border-radius: 14px;
+	background: #fdfefd;
+}
+.visit-date {
+	flex-shrink: 0;
+	width: 77px;
+	padding: 4px 7px 4px 0;
+	border-right: 1px solid #eceef0;
+	color: #717b8b;
+	font-size: 12px;
+	line-height: 1.55;
+}
+.visit-month-day {
+	margin: 0 0 3px;
+	font-size: 16px;
+	font-weight: 700;
+	color: #202735;
+}
+.visit-detail .visit-detail-toggle {
+	min-height: 30px;
+	width: 100%;
+	justify-content: space-between;
+	text-align: left;
+	gap: 8px;
+}
+.visit-hospital {
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.35;
+	color: #202735;
+}
+.visit-cost {
+	flex-shrink: 0;
+	color: #29775f;
+	font-size: 17px;
+	font-weight: 700;
+}
+.visit-chevron {
+	width: 7px;
+	height: 7px;
+	margin: 0 3px 0 1px;
+	flex-shrink: 0;
+	border-right: 1.5px solid #828a97;
+	border-top: 1.5px solid #828a97;
+	transform: rotate(45deg);
+}
+.visit-chevron-open { transform: rotate(135deg); }
+.visit-tag {
+	align-self: flex-start;
+	display: inline-flex;
+	margin-top: 2px;
+	border-radius: 8px;
+	padding: 3px 9px;
+	background: #e8f4ee;
+	color: #28775f;
+	font-size: 11px;
+}
+.visit-description {
+	margin-top: 9px;
+	color: #707a89;
+	font-size: 12px;
+	line-height: 1.55;
+}
+.visit-detail .visit-attachment {
+	margin-top: 11px;
+	justify-content: flex-start;
+	gap: 9px;
+	text-align: left;
+	min-height: 0;
+}
+.visit-attachment-thumb {
+	flex-shrink: 0;
+	width: 71px;
+	height: 59px;
+	border-radius: 6px;
+	background: #edf1ee;
+}
+.visit-attachment-fallback {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.visit-attachment-label { color: #717b8b; font-size: 12px; }
+.visit-attachment-count { color: #837f8d; font-size: 11px; }
+.visit-expanded {
+	margin-top: 8px;
+	padding-top: 3px;
+	border-top: 1px solid #eceef0;
+}
+.visit-row-actions { gap: 7px; margin-top: 6px; }
+.visit-footer { margin-top: auto; padding-top: 16px; }
+.visit-footer .visit-add {
+	min-height: 50px;
+	border-radius: 26px;
+	background: #47a67e;
+	border-color: #47a67e;
+	color: #fff;
+	gap: 9px;
+	font-size: 16px;
+}
+.visit-plus {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 23px;
+	height: 23px;
+	border-radius: 50%;
+	background: #fff;
+}
+@media (max-width: 360px) {
+	.visit-card { gap: 8px; }
+	.visit-date { width: 66px; font-size: 11px; }
+	.visit-month-day, .visit-cost { font-size: 14px; }
+}
+</style>

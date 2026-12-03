@@ -1,5 +1,9 @@
 <template>
-	<MPage :title="(growth?.plant.name || plant?.name || '植物') + '的成长'" back>
+	<MPage
+		:title="(growth?.plant.name || plant?.name || '植物') + '的成长'"
+		back
+		layout="growth-design-page"
+	>
 		<view v-if="plantId < 0" class="m-card m-empty"
 			><MIcon name="leaf" :size="40" /><view class="m-name">示例植物</view
 			><view class="m-sub">登录并添加自己的植物后，就能记录它的每一次生长</view
@@ -9,40 +13,63 @@
 		<view v-else-if="error" class="m-error" @tap="load">{{ error }} · 点击重试</view>
 		<template v-else-if="growth"
 			><view class="m-card hero"
-				><image class="hero-photo" :src="growth.photos[0]?.photo || photo(growth.plant)" mode="aspectFill" /><view
-					class="m-grow"
+				><image
+					class="hero-photo"
+					:src="growthCover"
+					mode="aspectFill"
+					@error="coverFailed = true" /><view class="m-grow"
 					><view class="m-heading"
-						>{{ growth.plant.name }}{{ growth.plant.speciesName ? " · " + growth.plant.speciesName : "" }}</view
-					><view class="m-sub summary">{{ growth.summary }}</view
+						>{{ growth.plant.name
+						}}{{
+							growth.plant.speciesName ? " · " + growth.plant.speciesName : ""
+						}}</view
+					><view class="m-sub summary">{{ growth.summary.replace(/，/g, " · ") }}</view
 					><view class="m-sub">{{
 						growth.photos.length
 							? `已记录 ${growth.photos.length} 张成长照片`
 							: "还没有成长照片，拍下第一张吧"
 					}}</view
 					><button
-						class="m-button soft small compare"
+						class="m-button soft small compare m-between"
 						:disabled="growth.photos.length < 2"
 						@tap="open('plant-compare', 'plantId=' + plantId)"
 					>
-						照片对比 ›
-					</button></view
-				></view
-			>
-			<view v-for="(r, i) in growth.records" :key="r.id" class="m-row item" @longpress="remove(r)"
-				><view class="rail"><view class="node" /><view v-if="i < growth.records.length - 1" class="line" /></view
+						<text>照片对比</text><MIcon name="chevron" :size="14" /></button></view
+			></view>
+			<view
+				v-for="(r, i) in growth.records"
+				:key="r.id"
+				class="m-row item"
+				@longpress="remove(r)"
+				><view class="rail"
+					><view class="node" /><view
+						v-if="i < growth.records.length - 1"
+						class="line" /></view
 				><view class="m-card m-row m-grow record"
 					><view class="m-grow"
 						><view class="m-sub">{{ dayLabel(r.occurDate) }}</view
 						><view class="m-name">{{ titleOf(r, i) }}</view
-						><view v-if="r.height" class="m-green height">植株高度 {{ r.height }} cm</view
-						><view class="m-sub">{{ r.remark || "记下这一刻的样子" }}</view></view
-					><image v-if="r.photo" class="record-photo" :src="r.photo" mode="aspectFill" @tap.stop="preview(r.photo)" /></view
+						><view v-if="r.height" class="m-green height"
+							>植株高度 {{ r.height }} cm</view
+						><view v-if="r.remark" class="m-sub">{{ r.remark }}</view></view
+					><image
+						v-if="r.photo"
+						class="record-photo"
+						:src="r.photo"
+						mode="aspectFill"
+						@tap.stop="preview(r.photo)" /></view
 			></view>
 			<view v-if="readonly" class="m-note">家人共享 · 只读查看，修改请联系主人</view>
 			<view v-else-if="growth.records.length" class="m-note">长按记录可删除</view>
-			<view v-if="!growth.records.length" class="m-card m-empty">每一片新叶都值得被记录</view></template
+			<view v-if="!growth.records.length" class="m-card m-empty"
+				>还没有成长记录</view
+			></template
 		>
-		<button v-if="plantId > 0 && !readonly" class="m-button full" @tap="open('plant-care-form', 'plantId=' + plantId + '&type=3')">
+		<button
+			v-if="growth && plantId > 0 && !readonly"
+			class="m-button full"
+			@tap="open('plant-care-form', 'plantId=' + plantId + '&type=3&growth=1')"
+		>
 			<MIcon name="camera" color="white" :size="20" />拍照记录
 		</button>
 	</MPage>
@@ -51,8 +78,14 @@
 import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
-import { plantGrowth, removeCare, CARE_TYPE_NAMES, type PlantGrowth, type PlantCare } from "@/api/plant";
-import { useMaoyu, photo, open, login, requireLogin } from "@/composables/maoyu";
+import {
+	plantGrowth,
+	removeCare,
+	CARE_TYPE_NAMES,
+	type PlantGrowth,
+	type PlantCare
+} from "@/api/plant";
+import { useMaoyu, photo, open, login, requireLogin, asset } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
 const MILESTONE_TITLES: Record<string, string> = {
 	新叶: "新叶展开",
@@ -66,15 +99,28 @@ const { visiblePlants, refresh } = useMaoyu(),
 	growth = ref<PlantGrowth | null>(null),
 	loading = ref(false),
 	error = ref(""),
-	readonly = ref(false);
+	readonly = ref(false),
+	coverFailed = ref(false);
 const plant = computed(() => visiblePlants.value.find((p) => p.id === plantId.value));
+const growthCover = computed(() => {
+	const p = growth.value?.plant;
+	const latest = growth.value?.photos[0]?.photo;
+	if (!coverFailed.value && latest) return latest;
+	if (coverFailed.value || (!p?.avatar && /龟背竹/.test(p?.speciesName || "")))
+		return asset("care-design/growth-photo.webp");
+	return photo(p);
+});
 function dayLabel(date: string) {
-	const [y, m, d] = date.split("-");
-	return `${y}年${Number(m)}月${Number(d)}日`;
+	const [, m, d] = date.slice(0, 10).split("-");
+	return `${Number(m)}月${Number(d)}日`;
 }
 function titleOf(r: PlantCare, i: number) {
 	if (r.milestone) return MILESTONE_TITLES[r.milestone] || r.milestone;
-	if (i === (growth.value?.records.length || 0) - 1 && r.occurDate === growth.value?.plant.arriveDate) return "第一天";
+	if (
+		i === (growth.value?.records.length || 0) - 1 &&
+		r.occurDate === growth.value?.plant.arriveDate
+	)
+		return "第一天";
 	return r.type === 3 ? "成长记录" : CARE_TYPE_NAMES[r.type];
 }
 function preview(url: string) {
@@ -87,6 +133,7 @@ async function load() {
 	error.value = "";
 	try {
 		growth.value = await plantGrowth(plantId.value);
+		coverFailed.value = false;
 	} catch (e) {
 		error.value = errorMessage(e);
 	} finally {
@@ -123,33 +170,45 @@ onShow(async () => {
 .hero {
 	display: flex;
 	flex-direction: row;
-	gap: 14px;
+	align-items: center;
+	gap: 12px;
 	padding: 10px;
+	margin: min(17vh, 145px) 0 7px;
+	border-radius: 14px;
+	box-shadow: none;
 }
 .hero-photo {
-	width: 52%;
-	height: 220px;
-	border-radius: 14px;
+	width: 61%;
+	height: 236px;
+	border-radius: 9px;
 	flex-shrink: 0;
 }
+.hero .m-heading {
+	color: #182232;
+	font-size: 16px;
+}
 .summary {
-	margin: 8px 0;
-	color: #33453a;
-	line-height: 1.6;
+	margin: 4px 0 14px;
+	font-size: 11px;
 }
 .compare {
-	margin-top: 12px;
+	margin-top: 14px;
+	width: 100%;
+	font-size: 12px;
+	border-radius: 20px;
+	padding: 7px 10px;
 }
 .item {
 	align-items: stretch;
-	gap: 8px;
+	gap: 6px;
 }
 .rail {
-	width: 14px;
+	width: 18px;
+	flex-shrink: 0;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	padding-top: 22px;
+	padding-top: 12px;
 }
 .node {
 	width: 10px;
@@ -159,20 +218,36 @@ onShow(async () => {
 }
 .line {
 	flex: 1;
-	width: 2px;
-	background: #cfe8da;
+	width: 1px;
+	background: #b6dec8;
 }
 .record {
-	gap: 10px;
+	gap: 9px;
+	padding: 8px 9px 8px 12px;
+	min-height: 90px;
+	margin-bottom: 6px;
+	border-radius: 12px;
+	box-shadow: none;
+}
+.record .m-name {
+	font-size: 14px;
+	color: #182232;
+}
+.record .m-sub {
+	font-size: 11px;
 }
 .height {
-	font-size: 12px;
+	font-size: 11px;
 	margin: 2px 0;
 }
 .record-photo {
-	width: 120px;
-	height: 90px;
-	border-radius: 10px;
+	width: 39%;
+	height: 82px;
+	border-radius: 7px;
 	flex-shrink: 0;
+}
+.m-button.full {
+	margin-top: 9px;
+	border-radius: 10px;
 }
 </style>

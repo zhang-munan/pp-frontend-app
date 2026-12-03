@@ -1,11 +1,13 @@
 <template>
-	<MPage :title="TITLES[type] || '记录养护'" back>
-		<view v-if="plant" class="m-sub plant-line">{{ plant.name }} · {{ plant.speciesName || "绿植" }}</view>
-		<view class="m-card"
+	<MPage :title="TITLES[type] || '记录养护'" back :layout="growthOnly ? 'care-design-page' : ''">
+		<view v-if="plant && !growthOnly" class="m-sub plant-line"
+			>{{ plant.name }} · {{ plant.speciesName || "绿植" }}</view
+		>
+		<view v-if="!growthOnly" class="m-card"
 			><text class="m-label">养护类型</text
 			><view class="m-choices"
 				><button
-					v-for="t in TYPES"
+					v-for="t in fromCalendar ? CALENDAR_TYPES : TYPES"
 					:key="t"
 					class="m-choice"
 					:class="{ selected: type === t }"
@@ -15,59 +17,94 @@
 				</button></view
 			></view
 		>
-		<view class="m-card"
-			><view class="m-label">添加照片<text class="m-sub">{{ type === 3 ? "（必填）" : "（可选）" }}</text></view
-			><button class="upload m-plain" @tap="choosePhoto">
-				<image v-if="localPhoto" :src="localPhoto" mode="aspectFill" class="preview" /><view
-					v-else
-					class="placeholder"
-					><MIcon name="camera" :size="32" /><text class="m-sub">点击上传照片</text></view
-				></button
-			></view
-		>
-		<view class="m-card"
+		<view v-if="type !== 0" class="m-card" :class="{ 'growth-card': growthOnly }">
+			<view class="m-label">添加照片 <text class="optional">（可选）</text></view>
+			<view class="photo-row" :class="{ 'growth-photos': growthOnly }">
+				<button class="upload m-plain" aria-label="上传照片" @tap="choosePhoto">
+					<image v-if="localPhoto" :src="localPhoto" mode="aspectFill" class="preview" />
+					<view v-else class="placeholder"
+						><MIcon name="camera" :size="29" /><text class="m-sub"
+							>点击上传照片</text
+						></view
+					>
+				</button>
+				<image
+					v-if="growthOnly"
+					class="photo-example"
+					:src="asset('care-design/growth-upload.webp')"
+					mode="aspectFill"
+				/>
+			</view>
+		</view>
+		<view class="m-card" :class="{ 'growth-card': growthOnly }"
 			><text class="m-label">记录日期</text
-			><picker mode="date" :end="dateKey()" :value="occurDate" @change="occurDate = $event.detail.value"
+			><picker
+				mode="date"
+				:end="dateKey()"
+				:value="occurDate"
+				@change="occurDate = $event.detail.value"
 				><view class="m-input m-row"
 					><MIcon name="calendar" :size="18" /><text class="m-grow">{{ occurDate }}</text
 					><MIcon name="chevron" color="muted" :size="16" /></view></picker
 		></view>
-		<view v-if="type === 3" class="m-card"
+		<view v-if="type === 3" class="m-card" :class="{ 'growth-card': growthOnly }"
 			><text class="m-label">成长里程碑</text
-			><view class="m-choices"
+			><view class="m-choices milestones"
 				><button
-					v-for="m in MILESTONES"
+					v-for="m in growthOnly ? growthMilestones : MILESTONES"
 					:key="m"
 					class="m-choice"
 					:class="{ selected: milestone === m }"
 					@tap="milestone = milestone === m ? '' : m"
 				>
-					{{ m }}
+					<MIcon
+						v-if="growthOnly"
+						:name="milestoneIcons[m]"
+						:color="milestone === m ? 'white' : 'muted'"
+						:size="17"
+					/>{{ m }}
 				</button></view
 			></view
 		>
-		<view v-if="type === 2 || type === 3" class="m-card"
-			><view class="m-label">植株高度<text class="m-sub">（可选）</text></view
+		<view v-if="type === 2 || type === 3" class="m-card" :class="{ 'growth-card': growthOnly }"
+			><view class="m-label">植株高度<text class="optional">（可选）</text></view
 			><view class="m-input m-row"
-				><input class="m-grow" type="digit" placeholder="请输入植株高度" v-model="height" /><text
-					>cm</text
-				></view
+				><input
+					class="m-grow"
+					type="digit"
+					placeholder="请输入植株高度"
+					v-model="height"
+				/><text>cm</text></view
 			></view
 		>
-		<view class="m-card"
+		<view v-if="type !== 0" class="m-card" :class="{ 'growth-card': growthOnly }"
 			><text class="m-label">记录一下</text
 			><textarea
-				class="m-textarea"
+				class="m-textarea care-remark"
 				maxlength="100"
+				:style="{ paddingBottom: growthOnly ? '18px' : '' }"
 				:placeholder="type === 3 ? '今天有什么新变化…' : '比如：用了什么肥、换了多大的盆'"
 				v-model="remark"
 			/><view class="m-sub count">{{ remark.length }}/100</view></view
 		>
 		<view v-if="message" class="m-error-text">{{ message }}</view>
-		<button class="m-button full" :disabled="saving" @tap="save">
+		<image
+			v-if="growthOnly"
+			class="growth-footer"
+			:src="asset('care-design/growth-footer.webp')"
+			mode="aspectFit"
+		/>
+		<button
+			class="m-button full"
+			:class="{ 'save-growth': growthOnly }"
+			:disabled="saving"
+			@tap="save"
+		>
 			{{ saving ? "正在保存…" : "保存记录" }}
 		</button>
-		<view class="m-note">{{ type === 3 ? "每一片新叶，都是生活的好消息" : "记下每一次用心的照顾" }}</view>
+		<view v-if="!growthOnly" class="m-note">{{
+			type === 3 ? "每一片新叶，都是生活的好消息" : "记下每一次用心的照顾"
+		}}</view>
 	</MPage>
 </template>
 <script setup lang="ts">
@@ -75,11 +112,22 @@ import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import { upload } from "@/.cool";
-import { addCare, CARE_TYPE_NAMES, MILESTONES } from "@/api/plant";
-import { useMaoyu, dateKey, requireLogin } from "@/composables/maoyu";
+import { addCare, CARE_TYPE_NAMES, MILESTONES, water } from "@/api/plant";
+import { useMaoyu, dateKey, requireLogin, asset } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
+const growthMilestones = ["新叶", "开花", "长高", "换盆"];
+const milestoneIcons: Record<string, string> = {
+	新叶: "leaf",
+	开花: "sun",
+	长高: "chart",
+	换盆: "home"
+};
+const growthOnly = ref(false);
 const TYPES = [3, 1, 2, 5, 4];
+const CALENDAR_TYPES = [0, 1, 2, 5, 3, 4];
+const fromCalendar = ref(false);
 const TITLES: Record<number, string> = {
+	0: "记录浇水",
 	1: "记录施肥",
 	2: "记录换盆",
 	3: "记录成长",
@@ -112,8 +160,14 @@ function choosePhoto() {
 async function save() {
 	if (saving.value) return;
 	message.value = "";
-	if (type.value === 3 && !localPhoto.value) {
-		message.value = "成长记录需要一张照片";
+	if (
+		type.value === 3 &&
+		!localPhoto.value &&
+		!milestone.value &&
+		!height.value.trim() &&
+		!remark.value.trim()
+	) {
+		message.value = "请添加照片、里程碑、高度或文字记录";
 		return;
 	}
 	const h = height.value.trim() ? Number(height.value) : undefined;
@@ -128,21 +182,24 @@ async function save() {
 	}
 	saving.value = true;
 	try {
-		const photoUrl = localPhoto.value
-			? await upload(localPhoto.value, { prefixPath: "maoyu/plants" })
-			: undefined;
-		await addCare({
-			plantId: plantId.value,
-			type: type.value,
-			occurDate: occurDate.value,
-			photo: photoUrl,
-			height: h,
-			milestone: milestone.value || undefined,
-			remark: remark.value.trim() || undefined
-		});
+		if (type.value === 0) await water(plantId.value, occurDate.value);
+		else {
+			const photoUrl = localPhoto.value
+				? await upload(localPhoto.value, { purpose: "plant" })
+				: undefined;
+			await addCare({
+				plantId: plantId.value,
+				type: type.value,
+				occurDate: occurDate.value,
+				photo: photoUrl,
+				height: h,
+				milestone: milestone.value || undefined,
+				remark: remark.value.trim() || undefined
+			});
+		}
 		await refresh();
 		uni.showToast({ title: "已记录" });
-		setTimeout(() => uni.navigateBack(), 500);
+		uni.navigateBack({ fail: () => uni.switchTab({ url: "/pages/plant" }) });
 	} catch (e) {
 		message.value = errorMessage(e);
 	} finally {
@@ -151,8 +208,12 @@ async function save() {
 }
 onLoad(async (opts) => {
 	plantId.value = Number(opts?.plantId || 0);
-	const t = Number(opts?.type ?? 3);
-	switchType(TYPES.includes(t) ? t : 3);
+	growthOnly.value = opts?.growth === "1";
+	fromCalendar.value = !!opts?.date && !growthOnly.value;
+	const date = opts?.date || "";
+	if (/^\d{4}-\d{2}-\d{2}$/.test(date) && date <= dateKey()) occurDate.value = date;
+	const t = growthOnly.value ? 3 : Number(opts?.type ?? 3);
+	switchType((fromCalendar.value ? CALENDAR_TYPES : TYPES).includes(t) ? t : 3);
 	await refresh();
 });
 </script>
@@ -182,5 +243,90 @@ onLoad(async (opts) => {
 }
 .count {
 	text-align: right;
+}
+.growth-card {
+	padding: 11px 13px;
+	margin-bottom: 10px;
+	border-radius: 13px;
+	box-shadow: none;
+}
+.optional {
+	font-size: 12px;
+	font-weight: 400;
+	color: #545c68;
+}
+.growth-photos {
+	display: flex;
+	flex-direction: row;
+	gap: 9px;
+}
+.growth-photos .upload {
+	width: 41%;
+	height: 154px;
+	background: #f8f8f7;
+	margin-top: 0;
+}
+.photo-example {
+	flex: 1;
+	min-width: 0;
+	height: 154px;
+	border-radius: 10px;
+}
+.growth-card .m-input {
+	height: 37px;
+	padding: 0 11px;
+	background: #f7f7f7;
+	font-size: 13px;
+}
+.growth-card .milestones {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 6px;
+}
+.growth-card .m-choice {
+	flex: 1;
+	min-width: 0;
+	min-height: 37px;
+	padding: 5px 0;
+	font-size: 12px;
+	border-radius: 20px;
+	background: #f4f4f4;
+	border-color: #eef0f0;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+}
+.growth-card .m-choice.selected {
+	background: #4aa982;
+	color: #fff;
+	border-color: #4aa982;
+}
+.growth-card .care-remark {
+	width: 100%;
+	height: 58px;
+	background: #f7f7f7;
+	border: 1px solid #eee;
+	border-radius: 9px;
+	padding: 10px;
+	font-size: 13px;
+}
+.growth-card .count {
+	margin-top: -16px;
+	position: relative;
+	padding-right: 7px;
+	pointer-events: none;
+	font-size: 10px;
+}
+.growth-footer {
+	align-self: flex-end;
+	width: 235px;
+	height: 62px;
+	margin-top: -6px;
+}
+.save-growth {
+	margin-top: 0;
+	width: 100%;
 }
 </style>

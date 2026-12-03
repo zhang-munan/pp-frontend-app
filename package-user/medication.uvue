@@ -1,312 +1,438 @@
 <template>
-	<MPage title="用药提醒" back>
-		<view v-if="pet" class="m-card m-row pet-head"
-			><image class="m-avatar" :src="photo(pet, 'pet')" mode="aspectFill" /><view
-				class="m-grow"
-				><view class="m-name">{{ pet.name }}</view
-				><view class="m-sub">{{ ageText(pet.birthday) || "陪你健康长大" }}</view></view
-			><text class="head-note">小小的守护\n也是大大的爱</text></view
-		>
-		<view class="m-card week"
-			><button class="m-plain week-arrow" @tap="shiftWeek(-7)">
-				<MIcon name="back" color="muted" :size="16" /></button
-			><button
+	<MPage title="用药提醒" layout="medication-page" back>
+		<MHealthPetBanner v-if="pet" :pet="pet" />
+		<view class="med-week">
+			<button
 				v-for="d in week"
 				:key="d.date"
-				class="m-plain day"
-				:class="{ selected: d.date === date, today: d.date === todayKey }"
+				class="m-plain med-week-day"
+				:class="{ 'selected-day': d.date === date }"
+				:aria-label="d.date + ' ' + d.week"
+				:aria-pressed="d.date === date"
 				@tap="pick(d.date)"
 			>
-				<text class="day-week">{{ d.week }}</text><text class="day-num">{{ d.day }}</text>
-			</button>
-			<button class="m-plain week-arrow flip" @tap="shiftWeek(7)">
-				<MIcon name="back" color="muted" :size="16" />
+				<text class="med-week-label">{{ d.week }}</text>
+				<text class="med-week-number">{{ d.day }}</text>
 			</button>
 		</view>
+
 		<view v-if="error" class="m-error" @tap="load">{{ error }} · 点击重试</view>
-		<view class="m-card"
-			><view class="m-between"
-				><text class="m-heading">{{ date === todayKey ? "今天的用药计划" : "当天的用药计划" }}</text
-				><text class="m-sub">{{ date }}（{{ weekName(date) }}）</text></view
-			><view v-if="loading" class="m-note">正在加载…</view
-			><view v-else-if="!day?.active.length" class="m-empty m-sub"
-				>这一天没有用药安排</view
-			><view v-for="plan in day?.active || []" :key="plan.id" class="plan"
-				><view class="plan-head m-row"
-					><MIcon name="pill" :size="26" /><view class="m-grow"
-						><view class="m-name"
-							>{{ plan.itemName
-							}}<text v-if="plan.dosage" class="dose-tag">{{ plan.dosage }}</text></view
-						><view class="m-sub">按兽医处方使用，请勿自行调整剂量。</view></view
-					><button class="m-plain m-link" @tap="edit(plan.id)">编辑</button></view
-				><view v-if="!plan.doses.length" class="m-note">未设置服用时间，不会到点提醒</view
-				><view v-for="d in plan.doses" :key="d.time" class="dose m-between"
-					><view class="m-row dose-time"
-						><text class="dose-icon">{{ icon(d.time) }}</text
-						><view
-							><view class="m-name">{{ period(d.time) }} {{ d.time }}</view
-							><view class="m-sub">{{ plan.dosage || "按处方剂量" }}</view></view
-						></view
-					><view class="dose-action"
-						><button
-							v-if="d.taken"
-							class="m-button small soft"
-							:disabled="busy === plan.id + d.time"
-							@tap="toggle(plan, d)"
-						>
-							✓ 已服用</button
-						><button
-							v-else
-							class="m-button small"
-							:disabled="date > todayKey || busy === plan.id + d.time"
-							@tap="toggle(plan, d)"
-						>
-							{{ date > todayKey ? "未到时间" : "已服用" }}</button
-						><text v-if="d.taken && d.takenAt" class="m-sub taken-at"
-							>{{ d.takenAt }} 记录</text
-						></view
-					></view
-				><view class="progress"
-					><view class="m-between"
-						><text class="m-sub">疗程进度</text
-						><text class="m-sub">还剩 {{ Math.max(0, plan.totalDays - plan.day) }} 天</text></view
-					><view class="progress-text"
-						>第 <text class="m-green">{{ plan.day }}</text> 天 / 共 {{ plan.totalDays }} 天</view
-					><view class="bar"
-						><view class="bar-fill" :style="{ width: (plan.day / plan.totalDays) * 100 + '%' }"
-					/></view></view
-			></view>
+		<view class="med-card">
+			<view class="med-card-title">
+				<text class="med-heading">{{ date === todayKey ? "今天的用药计划" : "当天的用药计划" }}</text>
+				<picker mode="date" :value="date" aria-label="选择用药日期" @change="pick($event.detail.value)">
+					<view class="med-card-date">{{ date }}（{{ weekName(date) }}）</view>
+				</picker>
+			</view>
+			<view v-if="loading" class="med-empty">正在加载…</view>
+			<view v-else-if="!shownDay?.active.length && !error" class="med-empty">这一天没有用药安排</view>
+			<view v-for="plan in shownDay?.active || []" :key="plan.id" class="med-plan">
+				<button class="m-plain med-plan-head" :aria-label="'编辑' + plan.itemName" @tap="edit(plan.id)">
+					<MIcon name="pill" :size="26" />
+					<view class="m-grow">
+						<view class="med-plan-name">
+							<text>{{ plan.itemName }}</text>
+							<text v-if="plan.dosage" class="med-dosage-tag">{{ plan.dosage }}</text>
+						</view>
+						<view class="med-text">按兽医处方使用，请勿自行调整剂量。</view>
+					</view>
+					<MIcon name="edit" color="muted" :size="14" />
+				</button>
+				<view class="med-plan-body">
+					<view v-if="!plan.doses.length" class="med-empty">未设置服用时间，不会到点提醒</view>
+					<view v-for="dose in plan.doses" :key="dose.time" class="med-dose">
+						<view class="med-dose-time">
+							<text v-if="isNight(dose.time)" class="med-moon">☽</text>
+							<MIcon v-else name="sun" color="amber" :size="25" />
+							<view>
+								<view class="med-dose-label">{{ period(dose.time) }} {{ dose.time }}</view>
+								<view class="med-text">{{ plan.dosage || "按处方剂量" }}</view>
+							</view>
+						</view>
+						<view class="med-dose-action">
+							<button
+								class="m-button med-dose-button"
+								:class="{ 'dose-taken': dose.taken }"
+								:aria-label="dose.taken ? '撤销 ' + dose.time + ' 服药记录' : '记录 ' + dose.time + ' 已服用'"
+								:disabled="!!busy || loading || (!dose.taken && date > todayKey)"
+								@tap="toggle(plan, dose)"
+							>
+								<view v-if="dose.taken" class="med-check"><MIcon name="check" color="white" :size="9" /></view>
+								{{ date > todayKey && !dose.taken ? "未到时间" : "已服用" }}
+							</button>
+							<text v-if="dose.taken && dose.takenAt" class="med-dose-stamp">{{ date === todayKey ? "今天 " : "" }}{{ dose.takenAt }} 记录</text>
+						</view>
+					</view>
+					<view class="med-progress">
+						<view class="m-between">
+							<text class="med-progress-heading">疗程进度</text>
+							<text class="med-text">还剩 {{ Math.max(0, plan.totalDays - plan.day) }} 天</text>
+						</view>
+						<view class="med-progress-count">第 <text class="med-progress-day">{{ plan.day }}</text> 天 / 共 {{ plan.totalDays }} 天</view>
+						<view class="med-progress-row">
+							<view class="med-progress-track">
+								<view class="med-progress-fill" :style="{ width: progressWidth(plan) }" />
+							</view>
+							<text class="med-text">{{ plan.day }}/{{ plan.totalDays }}</text>
+						</view>
+					</view>
+				</view>
+			</view>
 		</view>
-		<view v-if="day?.upcoming.length" class="m-card"
-			><view class="m-heading">即将开始</view
-			><view v-for="h in day.upcoming" :key="h.id" class="history m-between" @tap="edit(h.id)"
-				><view
-					><view class="m-name">{{ h.itemName }}</view
-					><view class="m-sub">{{ h.occurDate }} 开始 · 共 {{ h.totalDays }} 天</view></view
-				><MIcon name="chevron" color="muted" :size="15"
-			/></view>
+
+		<view v-if="shownDay?.upcoming.length" class="med-card">
+			<view class="med-card-title"><text class="med-heading">即将开始</text></view>
+			<view class="med-history-list">
+				<button v-for="h in shownDay.upcoming" :key="h.id" class="m-plain med-history-row" @tap="edit(h.id)">
+					<view class="m-grow">
+						<view class="med-history-name">{{ h.itemName }}</view>
+						<view class="med-text">{{ h.occurDate }} 开始 · 共 {{ h.totalDays }} 天</view>
+					</view>
+					<MIcon name="chevron" color="muted" :size="15" />
+				</button>
+			</view>
 		</view>
-		<view class="m-card"
-			><view class="m-heading">历史疗程</view
-			><view v-if="!day?.history.length" class="m-sub">还没有历史疗程</view
-			><view v-for="h in day?.history || []" :key="h.id" class="history m-between" @tap="edit(h.id)"
-				><view
-					><view class="m-name">{{ h.itemName }}</view
-					><view class="m-sub"
-						>{{ h.occurDate }}<text v-if="h.endDate && h.endDate !== h.occurDate">
-							~ {{ h.endDate }}</text
-						></view
-					><view class="m-sub">共 {{ h.totalDays }} 天</view></view
-				><text class="done-tag">已完成</text></view
-			>
+		<view class="med-card">
+			<view class="med-card-title">
+				<text class="med-heading">历史疗程</text>
+				<button v-if="history.length > 2" class="m-plain med-history-more" @tap="showAllHistory = !showAllHistory">
+					{{ showAllHistory ? "收起" : "查看全部" }}
+					<MIcon name="chevron" color="muted" :size="12" />
+				</button>
+			</view>
+			<view v-if="!history.length" class="med-empty">{{ loading ? "正在加载…" : "还没有历史疗程" }}</view>
+			<view v-else class="med-history-list">
+				<button
+					v-for="h in (showAllHistory ? history : history.slice(0, 2))"
+					:key="h.id"
+					class="m-plain med-history-row"
+					@tap="edit(h.id)"
+				>
+					<view class="m-grow">
+						<view class="med-history-name">{{ h.itemName }}</view>
+						<view class="med-text">{{ h.occurDate }}<text v-if="h.endDate && h.endDate !== h.occurDate"> ~ {{ h.endDate }}</text></view>
+						<view class="med-text">共 {{ h.totalDays }} 天 · 已完成</view>
+					</view>
+					<text class="med-history-done">已完成</text>
+				</button>
+			</view>
 		</view>
-		<button class="m-button full" @tap="create">＋ 新增用药计划</button>
+		<view class="med-footer">
+			<button class="m-button med-create" @tap="create">
+				<MIcon name="plus" color="white" :size="20" />新增用药计划
+			</button>
+		</view>
 	</MPage>
 </template>
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
+import MHealthPetBanner from "@/components/MHealthPetBanner.uvue";
 import { medications, takeDose, type DosePlan, type MedicationDay } from "@/api/pet";
-import { useMaoyu, photo, open, ageText, dateKey, addDays, requireLogin } from "@/composables/maoyu";
+import { useMaoyu, open, dateKey, addDays, requireLogin } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
+
 const WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-const { visiblePets, refresh, guest } = useMaoyu(),
-	petId = ref(0),
-	todayKey = dateKey(),
-	date = ref(dateKey()),
-	weekStart = ref(""),
-	day = ref<MedicationDay | null>(null),
-	loading = ref(false),
-	error = ref(""),
-	busy = ref("");
+const { visiblePets, refresh, guest } = useMaoyu();
+const petId = ref(0);
+const todayKey = dateKey();
+const date = ref(todayKey);
+const day = ref<MedicationDay | null>(null);
+const loading = ref(false);
+const error = ref("");
+const busy = ref(false);
+const showAllHistory = ref(false);
+let latestLoad = 0;
+
 const pet = computed(() => visiblePets.value.find((p) => p.id === petId.value));
+const shownDay = computed(() => day.value?.date === date.value ? day.value : null);
+const history = computed(() => shownDay.value?.history || []);
+
 function weekday(d: string) {
 	return new Date(d + "T12:00:00").getDay();
 }
 function weekName(d: string) {
 	return WEEK[weekday(d)];
 }
-const week = computed(() =>
-	Array.from({ length: 7 }, (_, i) => {
-		const d = addDays(weekStart.value, i);
-		return { date: d, week: WEEK[i], day: Number(d.slice(8)) };
-	})
-);
-function icon(t: string) {
-	const h = Number(t.slice(0, 2));
-	return h < 11 ? "☀️" : h < 17 ? "🌤" : "🌙";
+const week = computed(() => {
+	const start = addDays(date.value, -weekday(date.value));
+	return WEEK.map((label, index) => {
+		const day = addDays(start, index);
+		return { date: day, week: label, day: Number(day.slice(8)) };
+	});
+});
+function isNight(time: string) {
+	const hour = Number(time.slice(0, 2));
+	return hour < 6 || hour >= 18;
 }
-function period(t: string) {
-	const h = Number(t.slice(0, 2));
-	return h < 11 ? "早上" : h < 14 ? "中午" : h < 18 ? "下午" : "晚上";
+function period(time: string) {
+	const hour = Number(time.slice(0, 2));
+	return hour < 6 ? "凌晨" : hour < 11 ? "早上" : hour < 14 ? "中午" : hour < 18 ? "下午" : "晚上";
 }
-function shiftWeek(n: number) {
-	weekStart.value = addDays(weekStart.value, n);
-	pick(addDays(date.value, n));
+function progressWidth(plan: DosePlan) {
+	return Math.min(100, Math.max(0, (plan.day / Math.max(1, plan.totalDays)) * 100)) + "%";
 }
 function pick(d: string) {
+	if (!d || d === date.value) return;
 	date.value = d;
+	showAllHistory.value = false;
 	load();
 }
 function edit(id: number) {
-	open("health-form", `petId=${petId.value}&type=3&id=${id}`);
+	open("health-form", "petId=" + petId.value + "&type=3&id=" + id);
 }
 function create() {
-	open("health-form", `petId=${petId.value}&type=3`);
+	open("health-form", "petId=" + petId.value + "&type=3");
 }
 async function toggle(plan: DosePlan, dose: DosePlan["doses"][number]) {
-	if (!requireLogin() || busy.value) return;
-	busy.value = plan.id + dose.time;
+	if (busy.value || loading.value || date.value > todayKey || !requireLogin()) return;
+	const requestedDate = date.value;
+	busy.value = true;
 	try {
-		const r = await takeDose(plan.id, dose.time, !dose.taken, date.value);
-		dose.taken = r.taken;
-		dose.takenAt = r.takenAt;
+		const result = await takeDose(plan.id, dose.time, !dose.taken, requestedDate);
+		if (!result) return;
+		dose.taken = result.taken;
+		dose.takenAt = result.takenAt;
+		// 如果提交期间切换日期后又切回来，重新读取当前日期的服务端状态。
+		if (date.value === requestedDate && !shownDay.value?.active.includes(plan)) await load();
 	} catch (e) {
 		/* 请求层已提示 */
 	} finally {
-		busy.value = "";
+		busy.value = false;
 	}
 }
 async function load() {
+	const requestedDate = date.value;
+	const request = ++latestLoad;
+	error.value = "";
 	if (petId.value <= 0 || guest.value) {
-		day.value = { date: date.value, active: [], upcoming: [], history: [] };
+		day.value = { date: requestedDate, active: [], upcoming: [], history: [] };
+		loading.value = false;
 		return;
 	}
 	loading.value = true;
-	error.value = "";
 	try {
-		day.value = await medications(petId.value, date.value);
+		const result = await medications(petId.value, requestedDate);
+		if (request === latestLoad) day.value = result;
 	} catch (e) {
-		error.value = errorMessage(e);
+		if (request === latestLoad) error.value = errorMessage(e);
 	} finally {
-		loading.value = false;
+		if (request === latestLoad) loading.value = false;
 	}
 }
-onLoad((opts) => {
-	petId.value = Number(opts?.petId || 0);
-	weekStart.value = addDays(date.value, -weekday(date.value));
-});
+onLoad((opts) => { petId.value = Number(opts?.petId || 0); });
 onShow(async () => {
 	await refresh();
 	await load();
 });
 </script>
 <style scoped>
-.pet-head {
-	gap: 12px;
+.med-week,
+.med-card {
+	border-radius: 14px;
+	background: #fdfefd;
+	margin-bottom: 10px;
 }
-.head-note {
-	white-space: pre-line;
-	font-size: 12px;
-	color: #398b5a;
-	font-style: italic;
-	text-align: right;
+.med-week {
+	display: flex;
+	flex-direction: row;
+	align-items: stretch;
+	gap: 3px;
+	padding: 5px 4px;
 }
-.week {
+.med-week .med-week-day {
+	flex: 1;
+	min-width: 0;
+	min-height: 51px;
+	flex-direction: column;
+	justify-content: space-between;
+	padding: 5px 0;
+	gap: 4px;
+	border-radius: 14px;
+}
+.med-week-label { color: #727b89; font-size: 10px; }
+.med-week-number { color: #202735; font-size: 15px; font-weight: 650; }
+.med-week .selected-day { background: #47a67e; }
+.selected-day .med-week-label,
+.selected-day .med-week-number { color: #fff; }
+.selected-day .med-week-number { font-size: 18px; }
+.med-card { padding: 10px 13px; }
+.med-card-title {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	padding: 8px 4px;
+	justify-content: space-between;
+	gap: 6px;
+	margin: 0 1px 6px;
 }
-.week-arrow {
-	width: 22px;
-}
-.week-arrow.flip {
-	transform: rotate(180deg);
-}
-.day {
-	flex: 1;
-	flex-direction: column;
-	gap: 4px;
-	padding: 6px 0;
-	border-radius: 10px;
-}
-.day-week {
-	font-size: 11px;
-	color: #818984;
-}
-.day-num {
+.med-heading {
+	color: #202735;
 	font-size: 16px;
+	font-weight: 700;
+}
+.med-card-date,
+.med-text,
+.med-dose-stamp {
+	color: #747e8d;
+	font-size: 11px;
+	line-height: 1.45;
+}
+.med-card-date { white-space: nowrap; }
+.med-empty {
+	padding: 16px 0;
+	text-align: center;
+	color: #747e8d;
+	font-size: 12px;
+}
+.med-plan {
+	border-radius: 10px;
+	background: #edf7f1;
+	margin-top: 7px;
+}
+.med-plan .med-plan-head {
+	width: 100%;
+	justify-content: flex-start;
+	padding: 8px 11px;
+	gap: 10px;
+	text-align: left;
+}
+.med-plan-name {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	color: #202735;
+	font-size: 15px;
+	font-weight: 700;
+}
+.med-dosage-tag {
+	padding: 1px 6px;
+	border-radius: 6px;
+	background: #dff0e8;
+	color: #25835c;
+	font-size: 11px;
 	font-weight: 600;
 }
-.day.today .day-num {
-	color: #329e6b;
-}
-.day.selected {
-	background: #48aa7b;
-}
-.day.selected text {
-	color: #fff;
-}
-.plan {
-	background: #f3faf5;
-	border-radius: 12px;
-	padding: 12px;
-	margin-top: 10px;
-}
-.plan-head {
-	gap: 10px;
-	margin-bottom: 6px;
-}
-.dose-tag {
-	margin-left: 6px;
-	font-size: 11px;
-	color: #329e6b;
-	background: #e1f2e6;
-	border-radius: 8px;
-	padding: 2px 6px;
-}
-.dose {
-	background: #fff;
+.med-plan-body {
+	border: 1px solid #e9eeec;
 	border-radius: 10px;
-	padding: 10px;
-	margin-top: 8px;
+	padding: 0 11px 8px;
+	background: #fdfefd;
 }
-.dose-time {
-	gap: 10px;
+.med-dose {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 7px;
+	padding: 7px 0;
+	min-height: 51px;
+	border-bottom: 1px solid #eceef0;
 }
-.dose-icon {
-	font-size: 22px;
+.med-dose-time {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 11px;
 }
-.dose-action {
+.med-moon {
+	width: 25px;
+	font-size: 28px;
+	line-height: 1;
+	text-align: center;
+	color: #ec9f2e;
+}
+.med-dose-label { color: #202735; font-size: 14px; font-weight: 700; }
+.med-dose-action {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-end;
 	gap: 2px;
+	flex-shrink: 0;
 }
-.taken-at {
-	font-size: 10px;
+.med-dose-action .med-dose-button {
+	min-width: 80px;
+	min-height: 27px;
+	padding: 3px 8px;
+	gap: 5px;
+	background: #47a67e;
+	border-color: #47a67e;
+	color: #fff;
+	font-size: 12px;
 }
-.progress {
-	margin-top: 12px;
+.med-dose-action .dose-taken {
+	background: #e2f1ea;
+	border-color: #e2f1ea;
+	color: #278a65;
 }
-.progress-text {
-	font-size: 14px;
-	margin: 4px 0;
+.med-dose-stamp { font-size: 10px; }
+.med-check {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 13px;
+	height: 13px;
+	border-radius: 50%;
+	background: #47a67e;
 }
-.bar {
-	height: 6px;
-	background: #e6ebe5;
-	border-radius: 3px;
+.med-progress { padding-top: 8px; }
+.med-progress-heading { color: #202735; font-size: 12px; font-weight: 600; }
+.med-progress-count { color: #202735; font-size: 12px; }
+.med-progress-day { color: #32916b; font-size: 20px; font-weight: 700; }
+.med-progress-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 7px;
+}
+.med-progress-track {
+	flex: 1;
+	height: 8px;
+	border-radius: 5px;
+	background: #e9ebec;
 	overflow: hidden;
 }
-.bar-fill {
-	height: 100%;
-	background: #48aa7b;
+.med-progress-fill { height: 100%; border-radius: 5px; background: #47a67e; }
+.med-card-title .med-history-more {
+	min-height: 25px;
+	gap: 2px;
+	color: #747e8d;
+	font-size: 11px;
 }
-.history {
-	padding: 12px 0;
-	border-bottom: 1px solid #edf0ea;
+.med-history-list {
+	padding: 0 11px;
+	border: 1px solid #e9eeec;
+	border-radius: 10px;
 }
-.history:last-child {
-	border: 0;
+.med-history-list .med-history-row {
+	width: 100%;
+	justify-content: space-between;
+	text-align: left;
+	padding: 7px 0;
+	gap: 8px;
+	border-bottom: 1px solid #eceef0;
 }
-.done-tag {
-	font-size: 12px;
-	color: #329e6b;
-	background: #e6f4ea;
-	border-radius: 12px;
+.med-history-row:last-child { border-bottom: 0; }
+.med-history-name { color: #202735; font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+.med-history-done {
+	flex-shrink: 0;
+	border-radius: 14px;
 	padding: 4px 10px;
+	background: #e5f2eb;
+	color: #278a65;
+	font-size: 11px;
+	font-weight: 600;
+}
+.med-footer { margin-top: auto; padding-top: 7px; }
+.med-footer .med-create {
+	min-height: 48px;
+	border-radius: 26px;
+	gap: 10px;
+	color: #fff;
+	background: #47a67e;
+	border-color: #47a67e;
+	font-size: 16px;
 }
 </style>

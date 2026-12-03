@@ -1,5 +1,5 @@
 <template>
-	<MPage title="购买记录" back
+	<MPage title="购买记录" back layout="mine-design-page"
 		><view v-if="error" class="m-error" @tap="reload">{{ error }} · 点击重试</view
 		><view v-for="o in list" :key="o.id" class="m-card order"
 			><view class="m-between"
@@ -57,7 +57,9 @@ function canPay(o: OrderInfo) {
 	return o.status === 0;
 }
 function canRefund(o: OrderInfo) {
-	return o.status === 1 && Number(o.payAmount) > 0 && [0, 3].includes(Number(o.refundStatus || 0));
+	return (
+		o.status === 1 && Number(o.payAmount) > 0 && [0, 3].includes(Number(o.refundStatus || 0))
+	);
 }
 async function fetchPage(p: number) {
 	loading.value = true;

@@ -1,0 +1,46 @@
+<template>
+	<view class="health-record-icon" :class="[icon.tone, { round }]" aria-hidden="true">
+		<image v-if="icon.art" class="record-symbol" :src="asset('timeline/' + icon.name + '.svg')" mode="aspectFit" />
+		<MIcon v-else :name="icon.name" :size="24" />
+	</view>
+</template>
+<script setup lang="ts">
+import { computed } from "vue";
+import MIcon from "./MIcon.uvue";
+import { asset } from "@/composables/maoyu";
+
+type RecordIcon = { name: string; tone: string; art?: boolean };
+const ICONS: Record<number, RecordIcon> = {
+	0: { name: "vaccine", tone: "mint" },
+	1: { name: "shield", tone: "mint", art: true },
+	2: { name: "scale", tone: "sand", art: true },
+	3: { name: "pill", tone: "mint" },
+	4: { name: "stethoscope", tone: "mint", art: true },
+	5: { name: "calendar", tone: "mint" }
+};
+const PHOTO_ICON: RecordIcon = { name: "photo", tone: "lilac", art: true };
+const DEFAULT_ICON: RecordIcon = { name: "paw", tone: "mint" };
+
+const props = defineProps<{ type: number; hasPhoto?: boolean; photoFilter?: boolean; round?: boolean }>();
+const icon = computed(() => {
+	if (props.hasPhoto && (props.photoFilter || props.type === 5)) return PHOTO_ICON;
+	return ICONS[props.type] || DEFAULT_ICON;
+});
+</script>
+<style scoped>
+.health-record-icon {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 39px;
+	height: 38px;
+	border-radius: 11px;
+	background: #e9f5ef;
+}
+.health-record-icon.round { height: 39px; border-radius: 50%; }
+.health-record-icon.sand { background: #fbf3e7; }
+.health-record-icon.lilac { background: #eeebfa; }
+.record-symbol { width: 26px; height: 26px; }
+</style>

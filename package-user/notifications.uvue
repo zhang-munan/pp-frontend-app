@@ -1,5 +1,5 @@
 <template>
-	<MPage title="消息中心" back
+	<MPage title="消息中心" back layout="mine-design-page"
 		><template v-if="guest"
 			><view class="m-card m-empty"
 				><image :src="asset('cat-leaves.png')" mode="aspectFit" /><view class="m-name"
@@ -20,31 +20,28 @@
 					全部已读
 				</button></view
 			><view v-if="error" class="m-error" @tap="reload">{{ error }} · 点击重试</view
-			><view
-				v-for="m in list"
-				:key="m.id"
-				class="m-card message"
-				@tap="openMessage(m)"
+			><view v-for="m in list" :key="m.id" class="m-card message" @tap="openMessage(m)"
 				><view class="message-image"
-					><image v-if="m.image" :src="m.image" mode="aspectFill" /><MIcon
+					><image
+						v-if="m.image && !failedImages[m.id]"
+						:src="m.image"
+						mode="aspectFill"
+						@error="failedImages[m.id] = true" /><MIcon
 						v-else
 						:name="iconOf(m)"
-						:size="30" /><view v-if="!m.readFlag" class="unread-dot"
-				/></view
+						:size="30" /><view v-if="!m.readFlag" class="unread-dot" /></view
 				><view class="m-grow"
 					><view class="m-name">{{ m.title }}</view
 					><view class="m-sub">{{ m.content }}</view
-					><view
-						v-if="m.extra?.productCard"
-						class="product"
-						@tap.stop="openProduct(m)"
+					><view v-if="m.extra?.productCard" class="product" @tap.stop="openProduct(m)"
 						><image
-							v-if="m.extra.productCard.image"
-							:src="m.extra.productCard.image"
-							mode="aspectFill" /><view class="m-grow"
-							><view class="product-title">{{ m.extra.productCard.title }}</view
+							v-if="m.extra?.productCard?.image"
+							:src="m.extra?.productCard?.image"
+							mode="aspectFill"
+						/><view class="m-grow"
+							><view class="product-title">{{ m.extra?.productCard?.title }}</view
 							><view class="product-price"
-								>¥{{ (m.extra.productCard.price / 100).toFixed(2) }}</view
+								>¥{{ ((m.extra?.productCard?.price ?? 0) / 100).toFixed(2) }}</view
 							></view
 						></view
 					><view class="time">{{ timeText(m.createTime) }}</view></view
@@ -88,6 +85,7 @@ import { useMaoyu, asset, open, login, daysFromToday } from "@/composables/maoyu
 import { askSubscribe } from "@/utils/subscribe";
 import { errorMessage } from "@/utils/error";
 const { guest, refresh } = useMaoyu();
+const failedImages = ref<Record<number, boolean>>({});
 const type = ref(0),
 	list = ref<MessageItem[]>([]),
 	page = ref(1),
@@ -309,5 +307,23 @@ onReachBottom(loadMore);
 	color: #e46b2c;
 	font-weight: 600;
 	margin-top: 2px;
+}
+.m-card.message {
+	padding: 10px;
+	gap: 10px;
+	border-radius: 12px;
+}
+.message-image {
+	width: 64px;
+	height: 64px;
+}
+.message .m-name {
+	font-size: 14px;
+}
+.message .m-sub {
+	font-size: 11px;
+}
+.read-all {
+	border-radius: 18px;
 }
 </style>

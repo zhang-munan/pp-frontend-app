@@ -52,6 +52,9 @@ export class Router {
 			home: PAGES[0].path, // 首页为第一个页面
 			login: "/package-user/login"
 		};
+		// #ifdef H5
+		paths.login = "/package-user/login-phone";
+		// #endif
 
 		return get(paths, name) as string;
 	}
@@ -316,7 +319,7 @@ export class Router {
 	login = debounce(() => {
 		if (!this.isLoginPage(this.path())) {
 			this.push({
-				path: "/package-user/login",
+				path: this.defaultPath("login"),
 				mode: "reLaunch"
 			});
 		}

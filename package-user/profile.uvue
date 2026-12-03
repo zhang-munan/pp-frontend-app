@@ -1,12 +1,27 @@
 <template>
-	<MPage title="个人资料" back>
+	<MPage title="个人资料" back layout="mine-design-page">
 		<view class="m-card avatar-card"
-			><!-- #ifdef MP-WEIXIN --><button class="m-plain avatar-button" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
-				<image class="m-avatar avatar" :src="avatar || asset('profile-avatar.jpg')" mode="aspectFill" /><view class="avatar-edit"
+			><!-- #ifdef MP-WEIXIN --><button
+				class="m-plain avatar-button"
+				open-type="chooseAvatar"
+				@chooseavatar="onChooseAvatar"
+			>
+				<image
+					class="m-avatar avatar"
+					:src="avatar || asset('profile-avatar.jpg')"
+					mode="aspectFill"
+				/><view class="avatar-edit"
 					><MIcon name="camera" color="white" :size="14"
 				/></view></button
-			><!-- #endif --><!-- #ifndef MP-WEIXIN --><button class="m-plain avatar-button" @tap="pickAvatar">
-				<image class="m-avatar avatar" :src="avatar || asset('profile-avatar.jpg')" mode="aspectFill" /><view class="avatar-edit"
+			><!-- #endif --><!-- #ifndef MP-WEIXIN --><button
+				class="m-plain avatar-button"
+				@tap="pickAvatar"
+			>
+				<image
+					class="m-avatar avatar"
+					:src="avatar || asset('profile-avatar.jpg')"
+					mode="aspectFill"
+				/><view class="avatar-edit"
 					><MIcon name="camera" color="white" :size="14"
 				/></view></button
 			><!-- #endif --><view class="m-sub">点击更换头像</view></view
@@ -21,8 +36,7 @@
 					maxlength="30"
 					placeholder="给自己取个名字"
 					@input="nickName = $event.detail.value"
-					@blur="nickName = $event.detail.value"
-			/></view
+					@blur="nickName = $event.detail.value" /></view
 			><view class="m-field"
 				><text class="m-label">个人简介</text
 				><textarea
@@ -35,9 +49,12 @@
 			><view class="m-field"
 				><text class="m-label">手机号</text
 				><button class="m-plain m-input m-between phone" @tap="open('change-phone')">
-					<text>{{ phoneText }}</text><MIcon name="chevron" color="muted" :size="16" /></button></view
+					<text>{{ phoneText }}</text
+					><MIcon name="chevron" color="muted" :size="16" /></button></view
 		></view>
-		<button class="m-button full" :disabled="saving" @tap="save">{{ saving ? "保存中…" : "保存" }}</button>
+		<button class="m-button full" :disabled="saving" @tap="save">
+			{{ saving ? "保存中…" : "保存" }}
+		</button>
 	</MPage>
 </template>
 <script setup lang="ts">

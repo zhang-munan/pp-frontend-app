@@ -1,0 +1,142 @@
+<template>
+	<MPage title="提醒通知" back layout="mine-design-page">
+		<view class="notice-hero">
+			<view class="hero-copy">
+				<view class="hero-title">把重要的小事，轻轻提醒你</view>
+				<view class="m-sub"
+					>无论是毛孩子的日常，还是绿植的养护时刻，我们都会及时提醒你。</view
+				>
+			</view>
+			<image class="hero-art" :src="asset('mine-design/notice-hero.webp')" mode="aspectFit" />
+		</view>
+		<button class="m-card m-plain channel" @tap="choose">
+			<view class="channel-icon"><MIcon name="bell" :size="27" /></view>
+			<view class="m-grow"
+				><view class="m-heading">小程序订阅提醒</view
+				><view class="m-sub">订阅喂食、驱虫、浇水、换土等养护提醒。</view></view
+			>
+			<MIcon name="chevron" color="muted" :size="15" />
+		</button>
+		<button class="m-card m-plain channel" @tap="officialGuide">
+			<view class="channel-icon"><MIcon name="chat" :size="27" /></view>
+			<view class="m-grow"
+				><view class="m-heading">服务号提醒</view
+				><view class="m-sub">{{
+					subscribe?.officialLinked
+						? "已关联，可在微信接收提醒"
+						: "关联后接收可用通知，及时查看养护待办。"
+				}}</view></view
+			>
+			<MIcon name="chevron" color="muted" :size="15" />
+		</button>
+		<button class="m-button full subscribe-cta" :disabled="busy" @tap="choose">
+			{{ busy ? "正在开启…" : "选择订阅提醒" }}
+		</button>
+		<button class="m-button outline full" @tap="back">稍后再说</button>
+		<view class="m-note">{{ platformNote }}</view>
+	</MPage>
+</template>
+<script setup lang="ts">
+import { ref } from "vue";
+import MPage from "@/components/MPage.uvue";
+import MIcon from "@/components/MIcon.uvue";
+import { asset, requireLogin } from "@/composables/maoyu";
+import { askSubscribe, loadSubscribe, subscribeInfo } from "@/utils/subscribe";
+const subscribe = ref(subscribeInfo());
+const busy = ref(false);
+let platformNote = "是否送达取决于授权与平台规则";
+// #ifndef MP-WEIXIN
+platformNote = "请在微信小程序中开启订阅提醒";
+// #endif
+function back() {
+	uni.navigateBack({
+		fail: () => uni.redirectTo({ url: "/package-user/account-settings?section=notifications" })
+	});
+}
+function officialGuide() {
+	uni.showModal({
+		title: "服务号提醒",
+		content: subscribe.value?.officialLinked
+			? "你的服务号已关联。"
+			: "在微信中关注「毛与叶」服务号，并使用同一微信登录小程序，关联后即可接收提醒。",
+		showCancel: false
+	});
+}
+async function choose() {
+	if (busy.value || !requireLogin()) return;
+	// #ifndef MP-WEIXIN
+	uni.showToast({ title: platformNote, icon: "none" });
+	// #endif
+	// #ifdef MP-WEIXIN
+	busy.value = true;
+	try {
+		const result = await askSubscribe(["care", "medication"], true);
+		if (!result) return;
+		subscribe.value = await loadSubscribe(true);
+		uni.showToast({
+			title: Object.values(result).some((v) => v === "accept")
+				? "已开启订阅提醒"
+				: "未开启订阅",
+			icon: "none"
+		});
+	} finally {
+		busy.value = false;
+	}
+	// #endif
+}
+onShow(async () => {
+	subscribe.value = await loadSubscribe(true);
+});
+</script>
+<style scoped>
+.notice-hero {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	position: relative;
+	min-height: 226px;
+	padding: 9px 0;
+	overflow: hidden;
+}
+.hero-copy {
+	width: 54%;
+	z-index: 1;
+}
+.hero-title {
+	font-size: 24px;
+	font-weight: 700;
+	line-height: 1.3;
+	margin-bottom: 14px;
+}
+.hero-copy .m-sub {
+	max-width: 150px;
+}
+.hero-art {
+	position: absolute;
+	bottom: 0;
+	right: 0;
+	width: 49%;
+	height: 213px;
+}
+.channel {
+	width: 100%;
+	min-height: 116px;
+	justify-content: flex-start;
+	gap: 12px;
+	text-align: left;
+}
+.channel-icon {
+	width: 56px;
+	height: 56px;
+	background: #e9f5ee;
+	border-radius: 50%;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+.subscribe-cta {
+	min-height: 48px;
+}
+</style>

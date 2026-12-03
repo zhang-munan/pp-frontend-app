@@ -13,7 +13,7 @@ export interface PetInfo {
   gender: number
   birthday?: string
   arriveDate?: string
-  neutered: number
+  neutered: number // 0未绝育 1已绝育 2未知
   description?: string
   status: number  // 0在养 1已离世 2已送养
 }
@@ -95,7 +95,7 @@ export interface VaccineBookRow {
 }
 
 export interface VaccineBook {
-  pet: { name: string; species: string; breed?: string; gender: string; birthday?: string; neutered: boolean; avatar?: string }
+  pet: { name: string; species: string; breed?: string; gender: string; birthday?: string; neutered: boolean | null; avatar?: string }
   vaccines: VaccineBookRow[]
   deworms: VaccineBookRow[]
   upcoming: VaccineBookRow[]
@@ -205,7 +205,8 @@ export function healthDetail(id: number) {
 export function healthList(petId: number, type?: number) {
   return request<PetHealth[]>({
     url: `${HEALTH}/listByPet`,
-    data: { petId, type }
+    // H5 会把 undefined 序列化为 type=，后端数字转换后会变成疫苗类型 0。
+    data: type === undefined ? { petId } : { petId, type }
   })
 }
 
@@ -290,6 +291,7 @@ export function takeDose(id: number, time: string, taken: boolean, date?: string
 export function vaccineBook(petId: number) {
   return request<VaccineBook>({
     url: `${HEALTH}/vaccineBook`,
-    data: { petId }
+    data: { petId },
+    silent: true
   })
 }

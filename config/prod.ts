@@ -1,7 +1,8 @@
 import { get } from "@/.cool";
-import { proxy } from "./proxy";
+import { createProxy } from "./proxy";
 
 export const prod = () => {
+	const proxy = createProxy(import.meta.env.VITE_APP_HOST);
 	let host: string;
 	let baseUrl: string;
 

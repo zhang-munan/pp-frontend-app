@@ -1,5 +1,5 @@
 <template>
-	<MPage title="病害急救" back>
+	<MPage title="病害急救" layout="care-design-page" back>
 		<view v-if="loading" class="m-note">正在加载…</view>
 		<view v-else-if="error" class="m-error" @tap="load">{{ error }} · 点击重试</view>
 		<template v-else-if="current"
@@ -12,6 +12,11 @@
 						:class="{ selected: active === i }"
 						@tap="active = i"
 					>
+						<MIcon
+							:name="d.name === '烂根' ? 'water' : d.name === '虫害' ? 'paw' : 'leaf'"
+							:color="active === i ? 'white' : 'muted'"
+							:size="16"
+						/>
 						{{ d.name }}
 					</button></view
 				></scroll-view
@@ -21,11 +26,7 @@
 					><view class="intro-copy">{{ current.symptom }}</view
 					><view v-if="current.causes" class="m-sub">常见原因：{{ current.causes }}</view
 					><view class="m-sub hint">先别着急，按下面的步骤一步步排查。</view></view
-				><image
-					v-if="current.image"
-					class="intro-photo"
-					:src="current.image"
-					mode="aspectFill"
+				><image v-if="introImage" class="intro-photo" :src="introImage" mode="aspectFill"
 			/></view>
 			<view v-for="(s, i) in current.steps" :key="i" class="m-card m-row step"
 				><view class="step-no">{{ i + 1 }}</view
@@ -33,10 +34,15 @@
 					><view class="m-name">{{ s.title }}</view
 					><view class="step-copy">{{ s.content }}</view></view
 				></view
-			><view class="m-note">以上为常见情况的处理建议，情况严重时请咨询专业园艺人士</view></template
+			><view class="m-note"
+				>以上为常见情况的处理建议，情况严重时请咨询专业园艺人士</view
+			></template
 		>
 		<view v-else class="m-card m-empty">急救知识整理中，可以先问问智慧助手</view>
-		<button class="m-button full" @tap="open('ask', 'mode=diagnose')">
+		<button
+			class="m-button full"
+			@tap="open('ask', 'mode=diagnose' + (plantId > 0 ? '&plantId=' + plantId : ''))"
+		>
 			<MIcon name="camera" color="white" :size="20" />拍照问问助手
 		</button>
 	</MPage>
@@ -46,13 +52,22 @@ import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import { plantDiseases, type PlantDisease } from "@/api/plant";
-import { open } from "@/composables/maoyu";
+import { asset, open } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
+const stepPhotos = ["check-soil", "check-roots", "record-plant"].map((name) =>
+	asset("ui-audit/" + name + ".webp")
+);
 const list = ref<PlantDisease[]>([]),
+	plantId = ref(0),
 	active = ref(0),
 	loading = ref(false),
 	error = ref("");
 const current = computed(() => list.value[active.value]);
+const introImage = computed(
+	() =>
+		current.value?.image ||
+		(current.value?.name === "黄叶" ? asset("ui-audit/yellow-leaf.webp") : "")
+);
 async function load() {
 	loading.value = true;
 	error.value = "";
@@ -65,6 +80,7 @@ async function load() {
 	}
 }
 onLoad(async (opts) => {
+	plantId.value = Number(opts?.plantId || 0);
 	await load();
 	const name = opts?.name ? decodeURIComponent(opts.name) : "";
 	const i = name ? list.value.findIndex((d) => d.name === name) : -1;
@@ -83,6 +99,18 @@ onLoad(async (opts) => {
 }
 .tab-row .m-choice {
 	flex-shrink: 0;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 5px;
+	min-width: 100px;
+	justify-content: center;
+	border-radius: 22px;
+}
+.tab-row .m-choice.selected {
+	background: #48aa7b;
+	color: #fff;
+	border-color: #48aa7b;
 }
 .intro {
 	display: flex;
@@ -95,8 +123,8 @@ onLoad(async (opts) => {
 	margin: 8px 0;
 }
 .intro-photo {
-	width: 120px;
-	height: 150px;
+	width: 48%;
+	height: 189px;
 	border-radius: 12px;
 	flex-shrink: 0;
 }
@@ -119,6 +147,12 @@ onLoad(async (opts) => {
 	flex-direction: row;
 	align-items: center;
 	justify-content: center;
+	flex-shrink: 0;
+}
+.step-photo {
+	width: 69px;
+	height: 78px;
+	border-radius: 11px;
 	flex-shrink: 0;
 }
 .step-copy {

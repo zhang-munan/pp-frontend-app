@@ -1,86 +1,95 @@
 <template>
-	<MPage :title="(pet?.name || petName) + '的时光'" back>
-		<view v-if="readonly" class="m-note readonly-note">家人共享 · 只读查看，修改请联系主人</view>
-		<view v-if="memory" class="memory" @tap="openMemory"
-			><image
-				class="memory-cover"
-				:src="memory.cover || photo(pet, 'pet-hero')"
-				mode="aspectFill" /><view class="memory-shade" /><view class="memory-copy"
-				><view class="memory-title">一年前的今天</view
-				><view class="m-sub">{{ memory.date }}</view
-				><view class="memory-desc">{{ memory.title }} · {{ memory.desc }}</view
-				><view class="m-sub memory-note">🐾 时光会变，爱一直都在</view></view
-			></view
-		>
-		<view class="tabs"
-			><button
-				v-for="t in tabs"
-				:key="t.kind"
-				class="m-plain tab"
-				:class="{ selected: kind === t.kind }"
-				@tap="switchKind(t.kind)"
-			>
-				{{ t.name }}
-			</button></view
-		>
-		<view v-if="error" class="m-error" @tap="reload">{{ error }} · 点击重试</view>
-		<view v-if="!list.length && !loading" class="m-card m-empty"
-			><image :src="asset('cat-leaves.png')" mode="aspectFit" /><view class="m-sub"
-				>还没有{{ kind === "photo" ? "照片" : "记录" }}，从今天开始记下陪伴</view
-			></view
-		>
-		<view class="timeline"
-			><view v-for="item in list" :key="item.id" class="node"
-				><view class="node-date"
-					><text>{{ monthDay(item.date) }}</text></view
-				><view class="node-dot" :class="{ highlight: item.highlight }" /><button
-					class="m-plain node-card"
-					:class="{ highlight: item.highlight }"
-					@tap="openItem(item)"
-				>
-					<view class="m-row node-head"
-						><view class="node-icon"
-							><MIcon :name="ICONS[item.type] || 'paw'" :color="item.highlight ? 'green' : 'amber'" :size="22"
-						/></view>
-						<view class="m-grow"
-							><view class="m-name">{{ item.title }}</view
-							><view v-if="item.type === 2" class="node-value">{{ item.value }} kg</view
-							><view v-else class="m-sub">{{ item.desc }}</view></view
-						><MIcon name="chevron" color="muted" :size="15" /></view
-					><image
-						v-if="item.photos.length"
-						class="node-photo"
-						:src="item.photos[0]"
-						mode="aspectFill"
-					/><view class="m-sub node-time">{{ item.time }}</view>
-				</button></view
-			></view
-		>
-		<view v-if="loading" class="m-note">正在加载…</view
-		><button v-else-if="hasMore" class="m-plain m-link more" @tap="loadMore">加载更多</button>
-		<button v-if="!readonly" class="m-button full" @tap="record">＋ 记录今天</button>
+	<MPage :title="(pet?.name || petName || '宠物') + '的时光'" layout="timeline-page" back>
+		<view class="timeline-content" :class="{ 'with-record-footer': !readonly }">
+			<view v-if="readonly" class="m-note readonly-note">家人共享 · 只读查看，修改请联系主人</view>
+			<view class="memory">
+				<image class="memory-cover" :class="{ 'memory-portrait': cover !== defaultCover }" :src="cover" mode="aspectFill" @error="coverFailed" />
+				<view class="memory-shade" />
+				<view class="memory-heading">
+					<view class="memory-title">{{ memory ? "一年前的今天" : "陪伴时光" }}</view>
+					<view v-if="memory" class="memory-date">{{ memory.date }}</view>
+					<view v-else-if="pet?.arriveDate" class="memory-date">到家于 {{ pet.arriveDate }}</view>
+				</view>
+				<button v-if="memory?.items.length" class="m-plain memory-open" aria-label="查看周年回忆" @tap="openMemory" />
+				<view class="memory-footer">
+					<view class="memory-note">
+						<MIcon name="paw" :size="18" />
+						<text>时光会变，爱一直都在</text>
+					</view>
+					<button v-if="canEditCover" class="m-plain memory-edit" @tap="editPhoto">
+						<MIcon name="edit" :size="12" />
+						<text>编辑照片</text>
+					</button>
+				</view>
+			</view>
+
+			<view class="timeline-tabs" aria-label="筛选时间轴">
+				<button
+					v-for="tab in tabs"
+					:key="tab.kind"
+					class="m-plain timeline-tab"
+					:class="{ selected: kind === tab.kind }"
+					:aria-pressed="kind === tab.kind"
+					@tap="switchKind(tab.kind)"
+				>{{ tab.name }}</button>
+			</view>
+
+			<view v-if="error" class="m-error" @tap="reload">{{ error }} · 点击重试</view>
+			<view v-if="!error && !list.length && !loading" class="m-card m-empty">
+				<image :src="asset('cat-leaves.png')" mode="aspectFit" />
+				<view class="m-sub">还没有{{ kind === "photo" ? "照片" : "记录" }}，从今天开始记下陪伴</view>
+			</view>
+			<view v-if="list.length" class="timeline">
+				<view class="timeline-axis" />
+				<view v-for="item in list" :key="item.id" class="node">
+					<text class="node-date">{{ monthDay(item.date) }}</text>
+					<view class="node-marker"><view class="node-dot" /></view>
+					<button class="m-plain node-card" :class="{ 'node-with-photo': item.photos.length }" @tap="openItem(item)">
+						<MHealthRecordIcon :type="item.type" :has-photo="item.photos.length > 0" :photo-filter="kind === 'photo'" />
+						<view class="node-body">
+							<view class="node-title">{{ item.title }}</view>
+							<view v-if="item.type === 2 && item.value != null" class="node-value">{{ item.value }} <text class="node-unit">kg</text></view>
+							<view v-else-if="item.desc && item.desc !== item.title" class="node-desc">{{ item.desc }}</view>
+							<view v-if="item.photos.length && failedPhotos[item.photos[0]]" class="node-photo unavailable-photo">
+								<MIcon name="camera" color="muted" :size="19" />
+								<text>照片暂不可用</text>
+							</view>
+							<image v-else-if="item.photos.length" class="node-photo" :src="item.photos[0]" mode="aspectFill" @error="failedPhotos[item.photos[0]] = true" />
+							<view v-if="item.time" class="node-time">{{ item.time }}</view>
+						</view>
+						<view class="node-chevron"><MIcon name="chevron" color="muted" :size="15" /></view>
+					</button>
+				</view>
+			</view>
+			<view v-if="loading" class="m-note">正在加载…</view>
+			<button v-else-if="hasMore && !error" class="m-plain m-link more" @tap="loadMore">加载更多</button>
+		</view>
+		<view v-if="!readonly" class="timeline-footer">
+			<button class="m-button full timeline-record" @tap="record">
+				<view class="record-plus"><MIcon name="plus" :size="15" /></view>
+				<text>记录今天</text>
+			</button>
+		</view>
 	</MPage>
 </template>
 <script setup lang="ts">
 import { ref, computed } from "vue";
+import MHealthRecordIcon from "@/components/MHealthRecordIcon.uvue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import { timeline, memories, type TimelineItem, type Memory } from "@/api/care";
 import { useMaoyu, asset, photo, open, demoRecords } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
-const ICONS: Record<number, string> = {
-	0: "vaccine",
-	1: "paw",
-	2: "chart",
-	3: "pill",
-	4: "medical",
-	5: "calendar"
-};
+
 const tabs = [
 	{ kind: "all", name: "全部" },
 	{ kind: "health", name: "健康" },
 	{ kind: "daily", name: "日常" },
 	{ kind: "photo", name: "照片" }
+];
+const speciesCovers = [
+	"cat-hero.jpg", "pet-profile/dog.webp", "pet-profile/rabbit.webp", "pet-profile/hamster.webp",
+	"pet-profile/bird.webp", "pet-profile/fish.webp", "pet-profile/reptile.webp"
 ];
 const { visiblePets, refresh, guest } = useMaoyu(),
 	petId = ref(0),
@@ -88,13 +97,27 @@ const { visiblePets, refresh, guest } = useMaoyu(),
 	list = ref<TimelineItem[]>([]),
 	page = ref(1),
 	total = ref(0),
-	loading = ref(false),
+	loading = ref(true),
 	error = ref(""),
 	memory = ref<Memory | null>(null),
 	readonly = ref(false),
-	petName = ref("");
-const pet = computed(() => visiblePets.value.find((p) => p.id === petId.value)),
-	hasMore = computed(() => list.value.length < total.value);
+	petName = ref(""),
+	failedPhotos = ref<Record<string, boolean>>({}),
+	failedCover = ref("");
+let listRequest = 0;
+
+const pet = computed(() => visiblePets.value.find((p) => p.id === petId.value));
+const hasMore = computed(() => list.value.length < total.value);
+const canEditCover = computed(() => !guest.value && !readonly.value && petId.value > 0 && !!pet.value);
+const defaultCover = computed(() => asset(speciesCovers[pet.value?.species ?? 0] || "cat-hero.jpg"));
+const chosenCover = computed(() => memory.value?.cover || (pet.value?.avatar ? photo(pet.value, "pet-hero") : defaultCover.value));
+const cover = computed(() => chosenCover.value === failedCover.value ? defaultCover.value : chosenCover.value);
+const coverItem = computed(() =>
+	memory.value?.items.find((item) => !!memory.value?.cover && item.photos.includes(memory.value.cover))
+);
+function coverFailed() {
+	if (cover.value !== defaultCover.value) failedCover.value = cover.value;
+}
 function monthDay(d: string) {
 	return `${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日`;
 }
@@ -113,28 +136,32 @@ function demo(): TimelineItem[] {
 		highlight: [0, 1, 4].includes(r.type)
 	}));
 }
+
 async function fetchList(reset: boolean) {
-	if (loading.value) return;
+	if (!reset && loading.value) return;
+	const request = ++listRequest;
+	error.value = "";
 	if (guest.value || petId.value <= 0) {
 		const all = demo().sort((a, b) => b.date.localeCompare(a.date));
-		list.value = all.filter((i) =>
-			kind.value === "health" ? i.type !== 5 : kind.value === "daily" ? i.type === 5 : kind.value !== "photo"
+		list.value = all.filter((item) =>
+			kind.value === "health" ? item.type !== 5 : kind.value === "daily" ? item.type === 5 : kind.value !== "photo"
 		);
 		total.value = list.value.length;
+		loading.value = false;
 		return;
 	}
 	loading.value = true;
-	error.value = "";
 	try {
 		const next = reset ? 1 : page.value + 1;
-		const r = await timeline(petId.value, kind.value, next);
-		list.value = reset ? r.list : [...list.value, ...r.list];
-		total.value = r.pagination.total;
+		const result = await timeline(petId.value, kind.value, next);
+		if (request !== listRequest) return;
+		list.value = reset ? result.list : [...list.value, ...result.list];
+		total.value = result.pagination.total;
 		page.value = next;
 	} catch (e) {
-		error.value = errorMessage(e);
+		if (request === listRequest) error.value = errorMessage(e);
 	} finally {
-		loading.value = false;
+		if (request === listRequest) loading.value = false;
 	}
 }
 function reload() {
@@ -143,8 +170,9 @@ function reload() {
 function loadMore() {
 	if (hasMore.value) fetchList(false);
 }
-function switchKind(k: string) {
-	kind.value = k;
+function switchKind(next: string) {
+	if (next === kind.value) return;
+	kind.value = next;
 	list.value = [];
 	total.value = 0;
 	fetchList(true);
@@ -159,8 +187,17 @@ function openItem(item: TimelineItem) {
 	else open("health-form", `petId=${item.petId}&type=${item.type}&id=${item.id}`);
 }
 function openMemory() {
-	const item = memory.value?.items[0];
+	const item = coverItem.value || memory.value?.items[0];
 	if (item) openItem(item);
+}
+function editPhoto() {
+	if (!canEditCover.value) return;
+	const item = coverItem.value;
+	if (item && cover.value === chosenCover.value) {
+		open("health-form", `petId=${item.petId}&type=${item.type}&id=${item.id}`);
+		return;
+	}
+	open("pet-form", `petId=${petId.value}`);
 }
 function record() {
 	open("health-form", `petId=${petId.value}&type=5`);
@@ -172,133 +209,249 @@ onLoad((opts) => {
 });
 onShow(async () => {
 	await refresh();
-	await fetchList(true);
+	failedPhotos.value = {};
+	failedCover.value = "";
+	const pendingList = fetchList(true);
 	if (!guest.value && petId.value > 0) memory.value = await memories(petId.value).catch(() => null);
+	else memory.value = null;
+	await pendingList;
 });
 onReachBottom(loadMore);
 </script>
 <style scoped>
+.timeline-content {
+	flex: 1;
+	padding-top: 68px;
+}
+.with-record-footer { padding-bottom: 50px; }
+.readonly-note { margin-bottom: 10px; }
 .memory {
 	position: relative;
-	height: 160px;
-	border-radius: 15px;
+	height: 133px;
 	overflow: hidden;
-	margin-bottom: 12px;
+	border-radius: 12px;
+	margin-bottom: 13px;
+	background: #f0efee;
 }
 .memory-cover {
 	position: absolute;
+	top: 0;
+	right: 0;
 	width: 100%;
 	height: 100%;
 }
+.memory-cover.memory-portrait { width: 78%; }
 .memory-shade {
 	position: absolute;
-	inset: 0;
-	background: linear-gradient(90deg, #fbf8f3f2 0%, #fbf8f3b3 45%, transparent 75%);
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	background: linear-gradient(90deg, #f3f2f2 0%, #f3f2f2f2 28%, #f3f2f260 47%, #f3f2f200 63%);
 }
-.memory-copy {
+.memory-heading {
 	position: relative;
-	padding: 20px 16px;
+	padding: 32px 15px 0;
 }
 .memory-title {
-	font-size: 22px;
+	color: #131925;
+	font-size: 21px;
 	font-weight: 700;
+	line-height: 1.25;
 }
-.memory-desc {
+.memory-date {
+	margin-top: 4px;
+	color: #717687;
 	font-size: 13px;
-	margin-top: 8px;
-	color: #33453a;
-	max-width: 60%;
+	line-height: 1.4;
 }
-.memory-note {
-	margin-top: 10px;
+.memory .memory-open {
+	position: absolute;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	width: 100%;
 }
-.tabs {
+.memory-footer {
+	position: absolute;
+	bottom: 9px;
+	right: 10px;
+	left: 15px;
 	display: flex;
 	flex-direction: row;
-	background: #f1f3ef;
-	border-radius: 22px;
-	padding: 4px;
-	margin-bottom: 14px;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	pointer-events: none;
 }
-.tab {
+.memory-note {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+	color: #6e747a;
+	font-size: 11px;
+}
+.memory-footer .memory-edit {
+	flex-shrink: 0;
+	min-height: 27px;
+	gap: 4px;
+	padding: 0 9px;
+	border-radius: 16px;
+	background: #fffffff2;
+	color: #268961;
+	font-size: 11px;
+	font-weight: 600;
+	pointer-events: auto;
+}
+.timeline-tabs {
+	display: flex;
+	flex-direction: row;
+	gap: 3px;
+	padding: 3px 4px;
+	margin-bottom: 10px;
+	border-radius: 21px;
+	background: #f0f0ee;
+}
+.timeline-tabs .timeline-tab {
 	flex: 1;
-	height: 34px;
-	border-radius: 18px;
-	font-size: 14px;
-	color: #5c665f;
+	min-height: 30px;
+	border-radius: 17px;
+	color: #737575;
+	font-size: 13px;
+	font-weight: 650;
 }
-.tab.selected {
-	background: #48aa7b;
+.timeline-tabs .selected {
+	background: #48a981;
 	color: #fff;
 }
-.timeline {
-	position: relative;
+.timeline { position: relative; padding-top: 5px; }
+.timeline-axis {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 67px;
+	width: 2px;
+	background: #e5e7e6;
 }
 .node {
 	display: flex;
 	flex-direction: row;
 	align-items: flex-start;
-	gap: 8px;
-	margin-bottom: 12px;
+	padding-bottom: 9px;
 }
+.node:last-child { padding-bottom: 0; }
 .node-date {
-	width: 58px;
+	width: 55px;
+	flex-shrink: 0;
+	padding: 6px 0 0 3px;
+	color: #141c2d;
 	font-size: 13px;
-	font-weight: 600;
-	padding-top: 12px;
+	font-weight: 650;
+	white-space: nowrap;
 }
-.node-dot {
-	width: 10px;
-	height: 10px;
-	border-radius: 50%;
-	background: #b9dcc6;
-	margin-top: 16px;
-}
-.node-dot.highlight {
-	background: #48aa7b;
-}
-.node-card {
-	flex: 1;
-	display: block;
-	text-align: left;
-	background: #fff;
-	border-radius: 14px;
-	padding: 12px;
-	box-shadow: 0 3px 12px #2a442609;
-}
-.node-card.highlight {
-	border-left: 3px solid #48aa7b;
-}
-.node-head {
-	gap: 10px;
-}
-.node-icon {
-	width: 40px;
-	height: 40px;
-	border-radius: 10px;
-	background: #f3f7f1;
+.node-marker {
+	position: relative;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 	justify-content: center;
+	flex-shrink: 0;
+	width: 26px;
+	margin: 5px 5px 0 0;
 }
-.node-value {
-	font-size: 22px;
-	font-weight: 700;
-	color: #329e6b;
+.node-dot {
+	width: 16px;
+	height: 16px;
+	border: 2px solid #f8f8f6;
+	border-radius: 50%;
+	background: linear-gradient(145deg, #61c39c, #278964);
 }
+.node .node-card {
+	position: relative;
+	flex: 1;
+	min-width: 0;
+	min-height: 69px;
+	display: flex;
+	flex-direction: row;
+	align-items: flex-start;
+	justify-content: flex-start;
+	gap: 15px;
+	padding: 10px 11px 7px;
+	border-radius: 11px;
+	background: #fff;
+	text-align: left;
+	box-shadow: 0 1px 8px #1b233009;
+}
+.node-body { flex: 1; min-width: 0; }
+.node-title,
+.node-desc,
+.node-value { padding-right: 15px; overflow-wrap: break-word; }
+.node-title { color: #171f34; font-size: 13px; font-weight: 700; line-height: 1.4; }
+.node-desc { margin-top: 3px; color: #465063; font-size: 13px; line-height: 1.4; }
+.node-value { color: #288e66; font-size: 23px; font-weight: 700; line-height: 1.22; }
+.node-unit { font-size: 18px; }
 .node-photo {
+	display: block;
 	width: 100%;
-	height: 140px;
-	border-radius: 10px;
-	margin-top: 8px;
+	height: 102px;
+	margin-top: 6px;
+	border-radius: 7px;
+	background: #eff0ee;
 }
-.node-time {
-	margin-top: 4px;
+.unavailable-photo {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	gap: 4px;
+	color: #6e7680;
 	font-size: 11px;
 }
-.more {
-	width: 100%;
-	margin: 6px 0 12px;
+.node-time { margin-top: 4px; color: #828894; font-size: 10px; }
+.node-chevron {
+	position: absolute;
+	top: 50%;
+	right: 11px;
+	transform: translateY(-50%);
+}
+.node-with-photo .node-chevron { top: 11px; transform: none; }
+.more { width: 100%; margin-top: 8px; }
+.timeline-footer {
+	position: fixed;
+	z-index: 2;
+	bottom: 0;
+	left: 50%;
+	width: calc(100% - 26px);
+	max-width: 454px;
+	transform: translateX(-50%);
+	padding: 10px 2px 22px;
+	padding-bottom: max(22px, env(safe-area-inset-bottom));
+	background: linear-gradient(#f8f8f600, #f8f8f6 18%);
+}
+.timeline-footer .timeline-record {
+	min-height: 46px;
+	margin-top: 0;
+	gap: 11px;
+	border-color: #48a981;
+	background: #48a981;
+	color: #fff;
+	font-size: 16px;
+}
+.record-plus {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	width: 23px;
+	height: 23px;
+	border-radius: 50%;
+	background: #fff;
+}
+@media (max-width: 345px) {
+	.timeline-content { padding-top: 54px; }
+	.node .node-card { gap: 9px; }
+	.memory-note { gap: 4px; font-size: 10px; }
 }
 </style>

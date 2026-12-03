@@ -1,5 +1,5 @@
 <template>
-	<MPage title="家庭共享" back>
+	<MPage title="家庭共享" back layout="mine-design-page">
 		<view v-if="guest" class="m-card m-empty"
 			><MIcon name="group" :size="40" /><view class="m-sub">登录后邀请家人一起关心小伙伴</view
 			><button class="m-button full" @tap="login">登录 / 注册</button></view
@@ -8,30 +8,45 @@
 		<template v-else-if="data"
 			><view class="hero"
 				><view class="m-grow"
-					><view class="hero-title">共享 {{ sharedPets.length }} 只宠物、{{ sharedPlants.length }} 株植物</view
+					><view class="hero-title"
+						>共享 {{ sharedPets.length }} 只宠物、{{ sharedPlants.length }} 株植物</view
 					><view class="m-sub">家人可以查看，记录由主人维护。</view></view
-				><image class="hero-art" :src="asset('cat-leaves.png')" mode="aspectFit"
+				><image
+					class="hero-art"
+					:src="asset('mine-design/family-hero.webp')"
+					mode="aspectFill"
 			/></view>
 			<view class="m-card"
 				><view class="m-heading">家庭成员</view
 				><view class="m-row member"
-					><image class="m-avatar" :src="data.owner?.avatarUrl || asset('profile-avatar.jpg')" mode="aspectFill" /><view
-						class="m-grow"
-						><view class="m-name">{{ data.owner?.nickName || "我" }}<text class="m-green">（主人）</text></view
+					><image
+						class="m-avatar"
+						:src="data?.owner?.avatarUrl || asset('profile-avatar.jpg')"
+						mode="aspectFill"
+					/><view class="m-grow"
+						><view class="m-name"
+							>{{ data?.owner?.nickName || "我"
+							}}<text class="m-green">（主人）</text></view
 						><view class="m-sub">管理家庭共享，维护所有记录</view></view
 					><text class="tag owner">主人</text></view
-				><view v-for="m in data.members" :key="m.id" class="m-row member"
-					><image class="m-avatar" :src="m.avatarUrl || asset('profile-avatar.jpg')" mode="aspectFill" /><view class="m-grow"
-						><view class="m-name">{{ m.nickName }}<text class="m-sub">（只读）</text></view
+				><view v-for="m in data?.members || []" :key="m.id" class="m-row member"
+					><image
+						class="m-avatar"
+						:src="m.avatarUrl || asset('profile-avatar.jpg')"
+						mode="aspectFill"
+					/><view class="m-grow"
+						><view class="m-name"
+							>{{ m.nickName }}<text class="m-sub">（只读）</text></view
 						><view class="m-sub">可以查看共享的宠物和植物记录</view></view
 					><text class="tag">只读</text></view
-				><view v-for="p in data.pending" :key="'i' + p.id" class="m-row member"
-					><view class="m-avatar pending-avatar"><MIcon name="clock" color="muted" :size="20" /></view
+				><view v-for="p in data?.pending || []" :key="'i' + p.id" class="m-row member"
+					><view class="m-avatar pending-avatar"
+						><MIcon name="clock" color="muted" :size="20" /></view
 					><view class="m-grow"
 						><view class="m-name">待接受的邀请</view
 						><view class="m-sub">有效期至 {{ p.expireTime.slice(0, 16) }}</view></view
 					><button class="m-button small outline" @tap="revoke(p.id)">撤销</button></view
-				><view v-if="!data.members.length && !data.pending.length" class="m-sub empty-tip"
+				><view v-if="!data?.members.length && !data?.pending.length" class="m-sub empty-tip"
 					>还没有家人加入，点击下方「邀请家人」发送邀请卡</view
 				></view
 			>
@@ -39,23 +54,41 @@
 				><view class="m-heading">共享内容</view
 				><view v-if="sharedItems.length" class="share-grid"
 					><view v-for="s in sharedItems" :key="s.key" class="share-item"
-						><image :src="s.image" mode="aspectFill" /><text>{{ s.name }}</text></view
+						><image
+							:src="failedShared[s.key] ? s.fallback : s.image"
+							mode="aspectFill"
+							@error="failedShared[s.key] = true"
+						/><text>{{ s.name }}</text></view
 					></view
 				><view v-else class="m-sub empty-tip">还没有选择共享的档案</view></view
 			>
 			<view class="m-card"
 				><view class="m-heading">更多操作</view
-				><button class="m-plain m-menu-row action" @tap="open('family-invite', 'mode=manage')">
-					<MIcon name="group" /><text>管理共享档案</text><MIcon name="chevron" color="muted" :size="16" /></button
+				><button
+					class="m-plain m-menu-row action"
+					@tap="open('family-invite', 'mode=manage')"
+				>
+					<MIcon name="group" /><text>管理共享档案</text
+					><MIcon name="chevron" color="muted" :size="16" /></button
 				><button class="m-plain m-menu-row action" @tap="chooseRemove">
-					<MIcon name="close" color="amber" /><text>移除成员</text><MIcon name="chevron" color="muted" :size="16" /></button
+					<MIcon name="close" color="amber" /><text>移除成员</text
+					><MIcon name="chevron" color="muted" :size="16" /></button
 			></view>
-			<view v-if="data.joined.length" class="m-card"
+			<view v-if="data?.joined.length" class="m-card"
 				><view class="m-heading">我加入的家庭</view
-				><view v-for="j in data.joined" :key="j.ownerId" class="m-row member" @tap="open('family-view', 'ownerId=' + j.ownerId)"
-					><image class="m-avatar" :src="j.avatarUrl || asset('profile-avatar.jpg')" mode="aspectFill" /><view class="m-grow"
+				><view
+					v-for="j in data?.joined || []"
+					:key="j.ownerId"
+					class="m-row member"
+					@tap="open('family-view', 'ownerId=' + j.ownerId)"
+					><image
+						class="m-avatar"
+						:src="j.avatarUrl || asset('profile-avatar.jpg')"
+						mode="aspectFill" /><view class="m-grow"
 						><view class="m-name">{{ j.nickName }}的家庭</view
-						><view class="m-sub">共享 {{ j.petCount }} 只宠物、{{ j.plantCount }} 株植物</view></view
+						><view class="m-sub"
+							>共享 {{ j.petCount }} 只宠物、{{ j.plantCount }} 株植物</view
+						></view
 					><button class="m-button small outline" @tap.stop="leave(j)">退出</button
 					><MIcon name="chevron" color="muted" :size="16" /></view
 			></view>
@@ -74,11 +107,22 @@ import { errorMessage } from "@/utils/error";
 const { guest, refresh } = useMaoyu();
 const data = ref<FamilyOverview | null>(null),
 	error = ref("");
+const failedShared = ref<Record<string, boolean>>({});
 const sharedPets = computed(() => (data.value?.pets || []).filter((p) => p.shared));
 const sharedPlants = computed(() => (data.value?.plants || []).filter((p) => p.shared));
 const sharedItems = computed(() => [
-	...sharedPets.value.map((p) => ({ key: "p" + p.id, name: p.name, image: photo(p, "pet") })),
-	...sharedPlants.value.map((p) => ({ key: "l" + p.id, name: p.name, image: photo(p) }))
+	...sharedPets.value.map((p) => ({
+		key: "p" + p.id,
+		name: p.name,
+		image: photo(p, "pet"),
+		fallback: asset("cat-avatar.jpg")
+	})),
+	...sharedPlants.value.map((p) => ({
+		key: "l" + p.id,
+		name: p.name,
+		image: photo(p),
+		fallback: photo({ speciesName: p.speciesName })
+	}))
 ]);
 async function load() {
 	error.value = "";
@@ -142,18 +186,30 @@ onShow(async () => {
 	align-items: center;
 	background: linear-gradient(120deg, #e3f2e8, #f4f9f1);
 	border-radius: 16px;
-	padding: 18px 16px;
-	margin-bottom: 12px;
+	position: relative;
+	min-height: 118px;
+	padding: 14px;
+	overflow: hidden;
+	margin-bottom: 10px;
+}
+.hero .m-grow {
+	position: relative;
+	width: 66%;
+	flex: none;
+	z-index: 1;
 }
 .hero-title {
-	font-size: 19px;
+	font-size: 18px;
 	font-weight: 700;
 	color: #1f2a24;
 	margin-bottom: 6px;
 }
 .hero-art {
-	width: 96px;
-	height: 80px;
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	width: 139px;
+	height: 112px;
 }
 .member {
 	gap: 12px;
@@ -164,8 +220,8 @@ onShow(async () => {
 	border: 0;
 }
 .member .m-avatar {
-	width: 52px;
-	height: 52px;
+	width: 54px;
+	height: 54px;
 }
 .pending-avatar {
 	background: #f1f3f0;
@@ -199,10 +255,11 @@ onShow(async () => {
 }
 .share-item image {
 	width: 100%;
-	height: 72px;
+	height: 70px;
 	border-radius: 10px;
 }
 .action {
+	background: #f7f8f7;
 	border: 1px solid #eceee9;
 	border-radius: 10px;
 	padding: 0 12px;

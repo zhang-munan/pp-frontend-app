@@ -1,5 +1,5 @@
 <template>
-	<MPage title="咨询记录" back>
+	<MPage title="咨询记录" layout="care-design-page" back>
 		<view class="m-card m-row search"
 			><MIcon name="search" color="muted" /><input
 				class="m-grow"
@@ -19,19 +19,31 @@
 				>
 					{{ name }}
 				</button></view
-			><button class="m-plain m-link" @tap="toggleEdit">{{ editing ? "完成" : "编辑管理" }}</button></view
+			><button class="m-plain m-link" @tap="toggleEdit">
+				{{ editing ? "完成" : "编辑管理" }}
+			</button></view
 		>
 		<view v-if="error" class="m-error" @tap="reload">{{ error }} · 点击重试</view>
 		<template v-for="g in groups" :key="g.label"
 			><view class="m-sub group">{{ g.label }}</view
 			><view v-for="c in g.items" :key="c.id" class="m-card m-row item" @tap="openItem(c)"
 				><view v-if="editing" class="check" :class="{ on: selected.includes(c.id) }"
-					><MIcon v-if="selected.includes(c.id)" name="check" color="white" :size="14" /></view
-				><image v-if="c.cover" class="cover" :src="c.cover" mode="aspectFill" /><view v-else class="cover icon"
-					><MIcon :name="c.kind === 1 ? 'paw' : c.kind === 2 ? 'leaf' : 'chat'" :size="30" /></view
+					><MIcon
+						v-if="selected.includes(c.id)"
+						name="check"
+						color="white"
+						:size="14" /></view
+				><image v-if="c.cover" class="cover" :src="c.cover" mode="aspectFill" /><view
+					v-else
+					class="cover icon"
+					><MIcon
+						:name="c.kind === 1 ? 'paw' : c.kind === 2 ? 'leaf' : 'chat'"
+						:size="30" /></view
 				><view class="m-grow"
 					><view class="m-name">{{ c.title }}</view
-					><view class="m-sub line">{{ AI_MODE_NAMES[c.mode] }} · {{ c.summary || "已保存咨询" }}</view></view
+					><view class="m-sub line"
+						>{{ AI_MODE_NAMES[c.mode] }} · {{ c.summary || "已保存咨询" }}</view
+					></view
 				><MIcon v-if="!editing" name="chevron" color="muted" :size="16"
 			/></view>
 		</template>
@@ -41,7 +53,12 @@
 			><view class="m-sub">遇到养宠种花的问题，随时问问智慧助手</view></view
 		>
 		<view v-else-if="list.length >= total && total > 0" class="m-note">没有更多了</view>
-		<button v-if="editing" class="m-button full outline danger" :disabled="!selected.length" @tap="removeSelected">
+		<button
+			v-if="editing"
+			class="m-button full outline danger"
+			:disabled="!selected.length"
+			@tap="removeSelected"
+		>
 			删除所选（{{ selected.length }}）</button
 		><button v-else class="m-button full" @tap="startNew">
 			<MIcon name="plus" color="white" :size="18" />发起新咨询
@@ -52,7 +69,12 @@
 import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
-import { aiConversations, removeAiConversations, AI_MODE_NAMES, type AiConversation } from "@/api/ai";
+import {
+	aiConversations,
+	removeAiConversations,
+	AI_MODE_NAMES,
+	type AiConversation
+} from "@/api/ai";
 import { dateKey, addDays, requireLogin } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
 const list = ref<AiConversation[]>([]),
@@ -119,7 +141,7 @@ function openItem(c: AiConversation) {
 			: [...selected.value, c.id];
 		return;
 	}
-	const page = c.mode === 0 ? "ask" : "ai-result";
+	const page = c.mode === 3 ? "ai-result" : "ask";
 	uni.navigateTo({ url: `/package-user/${page}?id=${c.id}` });
 }
 function removeSelected() {
@@ -140,10 +162,7 @@ function removeSelected() {
 	});
 }
 function startNew() {
-	const pages = getCurrentPages();
-	const prev: any = pages[pages.length - 2];
-	if (prev?.route === "package-user/ask") uni.navigateBack();
-	else uni.navigateTo({ url: "/package-user/ask" });
+	uni.redirectTo({ url: "/package-user/ask" });
 }
 onShow(() => {
 	if (!requireLogin()) return;

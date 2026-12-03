@@ -1,24 +1,45 @@
 <template>
-	<MPage title="数据导出" back>
+	<MPage title="数据导出" back layout="mine-design-page">
 		<view class="m-card"
 			><view class="m-heading">导出范围</view
-			><view class="m-choices"
-				><button v-for="s in SCOPES" :key="s.key" class="m-choice m-plain" :class="{ selected: scope === s.key }" @tap="scope = s.key">
+			><view v-if="targetId" class="m-sub">{{ targetName || "所选档案" }}</view>
+			<view v-else class="m-choices export-scope"
+				><button
+					v-for="s in SCOPES"
+					:key="s.key"
+					class="m-choice m-plain"
+					:class="{ selected: scope === s.key }"
+					@tap="scope = s.key"
+				>
 					{{ s.name }}
 				</button></view
 			></view
 		>
 		<view class="m-card"
 			><view class="m-heading">时间范围</view
-			><picker :range="RANGES.map((r) => r.name)" :value="rangeIndex" @change="rangeIndex = Number($event.detail.value)"
-				><view class="m-input m-between"><text>{{ RANGES[rangeIndex].name }}</text><MIcon name="chevron" color="muted" :size="16" /></view></picker
-			></view
-		>
+			><picker
+				:range="RANGES.map((r) => r.name)"
+				:value="rangeIndex"
+				@change="rangeIndex = Number($event.detail.value)"
+				><view class="m-input m-between"
+					><text>{{ RANGES[rangeIndex].name }}</text
+					><MIcon name="chevron" color="muted" :size="16" /></view></picker
+		></view>
 		<view class="m-card"
 			><view class="m-heading">导出内容</view
-			><button v-for="c in CONTENTS" :key="c.key" class="m-plain m-row check-row" @tap="toggle(c.key)">
-				<view class="check" :class="{ on: contents.includes(c.key) }"><MIcon v-if="contents.includes(c.key)" name="check" color="white" :size="14" /></view
-				><text>{{ c.name }}</text><text class="m-sub">{{ c.desc }}</text>
+			><button
+				v-for="c in CONTENTS"
+				:key="c.key"
+				class="m-plain m-row check-row"
+				@tap="toggle(c.key)"
+			>
+				<view class="check" :class="{ on: contents.includes(c.key) }"
+					><MIcon
+						v-if="contents.includes(c.key)"
+						name="check"
+						color="white"
+						:size="14" /></view
+				><text>{{ c.name }}</text>
 			</button></view
 		>
 		<view class="m-card"
@@ -31,10 +52,14 @@
 		</button>
 		<view v-if="file" class="m-card m-row ready"
 			><view class="file-icon"><MIcon name="file" color="white" :size="22" /></view
-			><view class="m-grow"><view class="m-name">文件已准备好</view><view class="m-sub">{{ file.fileName }}</view></view
-			><button class="m-button small outline" :disabled="opening" @tap="openFile">{{ opening ? "打开中…" : "打开文件" }}</button></view
+			><view class="m-grow"
+				><view class="m-name">文件已准备好</view
+				><view class="m-sub">{{ file?.fileName }}</view></view
+			><button class="m-button small outline" :disabled="opening" @tap="openFile">
+				{{ opening ? "正在打开…" : "保存文件" }}
+			</button></view
 		>
-		<view class="m-note tip">疫苗本图片单独在疫苗本页导出。打开文件后可通过右上角转发或保存。</view>
+		<view class="m-note tip">疫苗本图片单独在疫苗本页导出。</view>
 	</MPage>
 </template>
 <script setup lang="ts">
@@ -62,19 +87,28 @@ const CONTENTS = [
 ];
 const scope = ref("all"),
 	rangeIndex = ref(0),
+	targetId = ref(0),
+	targetName = ref(""),
 	contents = ref(CONTENTS.map((c) => c.key)),
 	busy = ref(false),
 	opening = ref(false),
 	file = ref<{ url: string; fileName: string } | null>(null);
 function toggle(key: string) {
-	contents.value = contents.value.includes(key) ? contents.value.filter((k) => k !== key) : [...contents.value, key];
+	contents.value = contents.value.includes(key)
+		? contents.value.filter((k) => k !== key)
+		: [...contents.value, key];
 }
 async function generate() {
 	if (busy.value || !requireLogin()) return;
 	busy.value = true;
 	file.value = null;
 	try {
-		file.value = await exportData({ scope: scope.value, range: RANGES[rangeIndex.value].key, contents: contents.value });
+		file.value = await exportData({
+			scope: scope.value,
+			range: RANGES[rangeIndex.value].key,
+			contents: contents.value,
+			targetId: targetId.value || undefined
+		});
 	} catch (e) {
 		/* The request layer reports the error. */
 	} finally {
@@ -82,10 +116,21 @@ async function generate() {
 	}
 }
 function openFile() {
-	if (!file.value || opening.value) return;
+	const current = file.value;
+	if (!current || opening.value) return;
+	// #ifdef H5
+	const link = document.createElement("a");
+	link.href = current.url;
+	link.download = current.fileName;
+	link.target = "_blank";
+	link.rel = "noopener";
+	link.click();
+	return;
+	// #endif
+	// #ifndef H5
 	opening.value = true;
 	uni.downloadFile({
-		url: file.value.url,
+		url: current.url,
 		success: (r) => {
 			if (r.statusCode !== 200) {
 				uni.showToast({ title: "下载失败，请重试", icon: "none" });
@@ -101,7 +146,14 @@ function openFile() {
 		fail: () => uni.showToast({ title: "下载失败，请检查网络", icon: "none" }),
 		complete: () => (opening.value = false)
 	});
+	// #endif
 }
+onLoad((opts) => {
+	if (opts?.scope === "pet" || opts?.scope === "plant") scope.value = opts.scope;
+	if (scope.value === "all") return;
+	targetId.value = Number(opts?.targetId || 0);
+	targetName.value = opts?.name ? decodeURIComponent(opts.name) || "" : "";
+});
 onShow(() => requireLogin());
 </script>
 <style scoped>
@@ -163,5 +215,47 @@ onShow(() => requireLogin());
 }
 .tip {
 	margin-top: 10px;
+}
+.export-scope {
+	flex-wrap: nowrap;
+	margin-top: 7px;
+}
+.export-scope .m-choice {
+	flex: 1;
+	min-height: 33px;
+	padding: 3px 0;
+	border-radius: 8px;
+	background: #f6f7f6;
+}
+.export-scope .m-choice.selected {
+	background: #48a47e;
+	border-color: #48a47e;
+	color: #fff;
+}
+.check-row {
+	min-height: 32px;
+}
+.check {
+	width: 19px;
+	height: 19px;
+	border-radius: 4px;
+}
+.format {
+	font-size: 13px;
+	margin-top: 7px;
+}
+.m-button.full {
+	border-radius: 9px;
+}
+.m-card.ready {
+	margin-top: 10px;
+}
+.tip {
+	padding: 9px 10px;
+	margin: 0;
+	background: #eef0ef;
+	border-radius: 8px;
+	text-align: left;
+	font-size: 11px;
 }
 </style>

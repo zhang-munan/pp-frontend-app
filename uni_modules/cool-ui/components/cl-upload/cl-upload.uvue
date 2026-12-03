@@ -361,7 +361,7 @@ function choose(index: number) {
 						})
 						.catch((err) => {
 							// 上传失败，触发错误事件并删除该项
-							emit("error", err as string);
+							emit("error", (err as Error).message || "上传失败");
 							remove(uid);
 						});
 				});

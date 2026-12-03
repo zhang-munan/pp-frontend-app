@@ -1,5 +1,5 @@
 <template>
-	<MPage title="家庭邀请" back>
+	<MPage title="家庭邀请" back layout="mine-design-page">
 		<view v-if="loading" class="m-note">正在打开邀请…</view>
 		<view v-else-if="error" class="m-card m-empty"
 			><MIcon name="group" :size="40" /><view class="m-sub">{{ error }}</view
@@ -7,20 +7,38 @@
 		>
 		<template v-else-if="info"
 			><view class="m-card invite"
-				><image class="m-avatar owner" :src="info.owner?.avatarUrl || asset('profile-avatar.jpg')" mode="aspectFill" /><view
-					class="m-heading"
-					>{{ info.owner?.nickName || "家人" }}邀请你一起关心小伙伴</view
-				><view class="m-sub">加入后可以只读查看 TA 共享的 {{ info.pets.length }} 只宠物、{{ info.plants.length }} 株植物</view
+				><image
+					class="m-avatar owner"
+					:src="info?.owner?.avatarUrl || asset('profile-avatar.jpg')"
+					mode="aspectFill"
+				/><view class="m-heading"
+					>{{ info?.owner?.nickName || "家人" }}邀请你一起关心小伙伴</view
+				><view class="m-sub"
+					>加入后可以只读查看 TA 共享的 {{ info?.pets.length }} 只宠物、{{
+						info?.plants.length
+					}}
+					株植物</view
 				><view class="m-row covers"
-					><view v-for="c in covers" :key="c.key" class="cover"><image :src="c.image" mode="aspectFill" /><text>{{ c.name }}</text></view></view
+					><view v-for="c in covers" :key="c.key" class="cover"
+						><image :src="c.image" mode="aspectFill" /><text>{{ c.name }}</text></view
+					></view
 				></view
 			>
-			<view v-if="info.state !== 'ok'" class="m-note state">{{ STATE_TEXT[info.state] }}</view>
+			<view v-if="info.state !== 'ok'" class="m-note state">{{
+				STATE_TEXT[info?.state ?? "ok"]
+			}}</view>
 			<button v-if="guest" class="m-button full" @tap="login">登录后接受邀请</button>
-			<button v-else-if="info.state === 'ok'" class="m-button full" :disabled="busy" @tap="accept">
+			<button
+				v-else-if="info.state === 'ok'"
+				class="m-button full"
+				:disabled="busy"
+				@tap="accept"
+			>
 				{{ busy ? "加入中…" : "接受邀请" }}
 			</button>
-			<button v-else-if="info.state === 'joined'" class="m-button full" @tap="go">查看家庭</button>
+			<button v-else-if="info.state === 'joined'" class="m-button full" @tap="go">
+				查看家庭
+			</button>
 			<button class="m-button outline full later" @tap="home">先去看看</button></template
 		>
 	</MPage>
@@ -44,10 +62,20 @@ const code = ref(""),
 	loading = ref(true),
 	busy = ref(false),
 	error = ref("");
-const covers = computed(() => [
-	...(info.value?.pets || []).map((p) => ({ key: "p" + p.id, name: p.name, image: photo(p, "pet") })),
-	...(info.value?.plants || []).map((p) => ({ key: "l" + p.id, name: p.name, image: photo(p) }))
-].slice(0, 4));
+const covers = computed(() =>
+	[
+		...(info.value?.pets || []).map((p) => ({
+			key: "p" + p.id,
+			name: p.name,
+			image: photo(p, "pet")
+		})),
+		...(info.value?.plants || []).map((p) => ({
+			key: "l" + p.id,
+			name: p.name,
+			image: photo(p)
+		}))
+	].slice(0, 4)
+);
 async function load() {
 	if (!code.value) {
 		loading.value = false;
@@ -78,7 +106,8 @@ async function accept() {
 	}
 }
 function go() {
-	if (info.value) uni.redirectTo({ url: "/package-user/family-view?ownerId=" + info.value.ownerId });
+	if (info.value)
+		uni.redirectTo({ url: "/package-user/family-view?ownerId=" + info.value.ownerId });
 }
 function home() {
 	uni.switchTab({ url: "/pages/index" });
@@ -88,7 +117,16 @@ onShow(async () => {
 	await refresh();
 	if (guest.value) {
 		loading.value = false;
-		info.value = info.value || ({ state: "ok", ownerId: 0, owner: { userId: 0, nickName: "家人" }, expireTime: "", pets: [], plants: [] } as FamilyInvitation);
+		info.value =
+			info.value ||
+			({
+				state: "ok",
+				ownerId: 0,
+				owner: { userId: 0, nickName: "家人" },
+				expireTime: "",
+				pets: [],
+				plants: []
+			} as FamilyInvitation);
 		return;
 	}
 	load();

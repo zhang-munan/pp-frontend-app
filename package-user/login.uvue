@@ -37,10 +37,23 @@
 				隐私政策
 			</button>
 		</view>
+		<!-- #ifdef MP-WEIXIN -->
+		<button
+			class="login-wechat"
+			:disabled="!agreed || busy"
+			open-type="getPhoneNumber"
+			@getphonenumber="handleMiniPhoneLogin"
+		>
+			<image class="login-wechat-icon" :src="asset('login/wechat.svg')" mode="aspectFit" />
+			<text class="login-wechat-label">{{ busy ? "正在登录…" : "微信手机号登录" }}</text>
+		</button>
+		<!-- #endif -->
+		<!-- #ifndef MP-WEIXIN -->
 		<button class="login-wechat" :disabled="!agreed || busy" @tap="wechatLogin">
 			<image class="login-wechat-icon" :src="asset('login/wechat.svg')" mode="aspectFit" />
 			<text class="login-wechat-label">{{ busy ? "正在登录…" : "微信登录" }}</text>
 		</button>
+		<!-- #endif -->
 		<button class="login-browse" :disabled="busy" @tap="back">暂不登录，继续浏览</button>
 		<image
 			class="login-footer"
@@ -53,7 +66,10 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { useStore } from "@/.cool";
-import { loginByMiniCode } from "@/api/user";
+// #ifdef MP-WEIXIN
+import { loginByMiniPhone } from "@/api/user";
+import { getMiniPhoneCredentials } from "@/utils/wechat-phone";
+// #endif
 import { asset, open } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
 // #ifdef H5
@@ -92,6 +108,27 @@ onResize((event) => {
 	unit.value = Math.min(event.size.windowWidth, 480) / 852;
 });
 
+// #ifdef MP-WEIXIN
+async function handleMiniPhoneLogin(event: any) {
+	if (!agreed.value || busy.value) return;
+	busy.value = true;
+	try {
+		const credentials = await getMiniPhoneCredentials(event?.detail);
+		const token = await loginByMiniPhone(credentials);
+		if (!token?.token) throw new Error("微信登录失败，请重试");
+		const { user } = useStore();
+		user.setToken(token);
+		await user.get();
+		back();
+	} catch (error) {
+		uni.showToast({ title: errorMessage(error), icon: "none" });
+	} finally {
+		busy.value = false;
+	}
+}
+// #endif
+
+// #ifndef MP-WEIXIN
 async function wechatLogin() {
 	if (!agreed.value || busy.value) return;
 	// Ordinary browsers keep the existing phone/password login as a secondary flow.
@@ -111,24 +148,6 @@ async function wechatLogin() {
 	// #endif
 	busy.value = true;
 	try {
-		// #ifdef MP-WEIXIN
-		const code = await new Promise<string>((resolve, reject) => {
-			uni.login({
-				provider: "weixin",
-				success: (result) => {
-					if (result.code) resolve(result.code);
-					else reject(new Error("未获取到微信登录凭证，请重试"));
-				},
-				fail: reject
-			});
-		});
-		const token = await loginByMiniCode(code);
-		if (!token?.token) throw new Error("微信登录失败，请重试");
-		const { user } = useStore();
-		user.setToken(token);
-		await user.get();
-		back();
-		// #endif
 		// #ifdef H5
 		sessionStorage.setItem(oauthPendingKey, "1");
 		await wxHelper.mpAuth();
@@ -145,6 +164,7 @@ async function wechatLogin() {
 		busy.value = false;
 	}
 }
+// #endif
 function back() {
 	if (getCurrentPages().length > 1) uni.navigateBack();
 	else uni.switchTab({ url: "/pages/index" });

@@ -1,0 +1,269 @@
+<template>
+	<MPage title="浇水提醒" back layout="care-design-page">
+		<template v-if="plant && ready">
+			<view class="m-row water-hero">
+				<image
+					:src="cover"
+					mode="aspectFill"
+					class="plant-cover"
+					@error="photoFailed = true"
+				/>
+				<text class="m-grow plant-title"
+					>{{ plant.name }}{{ plant.speciesName ? " · " + plant.speciesName : "" }}</text
+				>
+			</view>
+			<view class="m-card m-row settings-card reference">
+				<MIcon name="leaf" :size="25" />
+				<view class="m-grow"
+					><view class="row-title">品种参考</view
+					><view class="m-sub">结合土壤状态调整。</view></view
+				>
+				<text class="m-green reference-days">{{
+					referenceDays ? referenceDays + " 天" : "暂无数据"
+				}}</text>
+			</view>
+			<view class="m-card m-between settings-card">
+				<text class="row-title">每 {{ cycle }} 天提醒</text>
+				<view class="m-row stepper">
+					<button
+						class="m-plain step minus"
+						aria-label="减少一天"
+						:disabled="cycle <= 1"
+						@tap="cycle--"
+					>
+						−
+					</button>
+					<input
+						class="cycle"
+						aria-label="浇水周期（天）"
+						type="number"
+						maxlength="3"
+						:value="String(cycle)"
+						@blur="setCycle($event.detail.value)"
+					/>
+					<button
+						class="m-plain step plus"
+						aria-label="增加一天"
+						:disabled="cycle >= 365"
+						@tap="cycle++"
+					>
+						＋
+					</button>
+				</view>
+			</view>
+			<view class="m-card settings-card settings-list">
+				<view class="m-row setting-row"
+					><MIcon name="leaf" :size="23" /><text class="m-grow row-title">季节自适应</text
+					><switch
+						class="setting-switch"
+						:checked="autoSeason"
+						color="#43ab80"
+						aria-label="季节自适应"
+						@change="autoSeason = $event.detail.value"
+				/></view>
+				<picker mode="time" :value="time" @change="setTime($event.detail.value)">
+					<view class="m-row setting-row"
+						><MIcon name="clock" color="muted" :size="22" /><text
+							class="m-grow row-title"
+							>提醒时间</text
+						><text class="m-green">{{ displayTime }}</text
+						><MIcon name="chevron" color="muted" :size="13"
+					/></view>
+				</picker>
+				<view class="m-row setting-row"
+					><MIcon name="calendar" color="muted" :size="22" /><text
+						class="m-grow row-title"
+						>下次提醒</text
+					><text>{{ plant.nextWaterDate?.slice(0, 10) || "尚未安排" }}</text></view
+				>
+				<view class="m-row setting-row last"
+					><MIcon name="bell" color="muted" :size="22" /><text class="m-grow row-title"
+						>逾期提醒</text
+					><switch
+						class="setting-switch"
+						:checked="overdue"
+						color="#43ab80"
+						aria-label="逾期提醒"
+						@change="overdue = $event.detail.value"
+				/></view>
+			</view>
+			<view class="m-sub soil-tip">土壤未干时可以延后。</view>
+			<view v-if="error" class="m-error-text">{{ error }}</view>
+			<button class="m-button full save-settings" :disabled="saving" @tap="save">
+				{{ saving ? "保存中…" : "保存设置" }}
+			</button>
+		</template>
+		<view v-else class="m-card m-empty">{{ ready ? "未找到植物档案" : "正在加载…" }}</view>
+	</MPage>
+</template>
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import MPage from "@/components/MPage.uvue";
+import MIcon from "@/components/MIcon.uvue";
+import { searchSpecies, updatePlant } from "@/api/plant";
+import { messageSetting } from "@/api/message";
+import { asset, photo, requireLogin, useMaoyu } from "@/composables/maoyu";
+import { errorMessage } from "@/utils/error";
+
+const { visiblePlants, refresh } = useMaoyu();
+const id = ref(0);
+const plant = computed(() => visiblePlants.value.find((p) => p.id === id.value));
+const cycle = ref(6);
+const autoSeason = ref(true);
+const overdue = ref(true);
+const time = ref("09:00");
+const timeChanged = ref(false);
+const referenceDays = ref(0);
+const ready = ref(false);
+const saving = ref(false);
+const photoFailed = ref(false);
+const error = ref("");
+const cover = computed(() => {
+	const p = plant.value;
+	if (photoFailed.value || (!p?.avatar && /龟背竹/.test(p?.speciesName || "")))
+		return asset("care-design/water-photo.webp");
+	return photo(p);
+});
+const displayTime = computed(() => {
+	const [hour, minute] = time.value.split(":");
+	const h = Number(hour);
+	return (h < 12 ? "上午 " : "下午 ") + String(h % 12 || 12).padStart(2, "0") + ":" + minute;
+});
+function setCycle(value: string) {
+	if (value.trim()) cycle.value = Math.min(365, Math.max(1, Math.trunc(Number(value)) || 1));
+}
+function setTime(value: string) {
+	time.value = value;
+	timeChanged.value = true;
+}
+async function save() {
+	const p = plant.value;
+	if (!p || saving.value || !requireLogin()) return;
+	if (p.id <= 0) return;
+	saving.value = true;
+	error.value = "";
+	try {
+		await updatePlant({
+			id: p.id,
+			name: p.name,
+			waterCycleDays: cycle.value,
+			autoSeason: Number(autoSeason.value),
+			waterRemindTime: timeChanged.value ? time.value : undefined,
+			waterOverdueRemind: Number(overdue.value)
+		});
+		await refresh();
+		uni.showToast({ title: "设置已保存" });
+		uni.navigateBack({ fail: () => uni.switchTab({ url: "/pages/plant" }) });
+	} catch (e) {
+		error.value = errorMessage(e);
+	} finally {
+		saving.value = false;
+	}
+}
+onLoad(async (opts) => {
+	id.value = Number(opts?.plantId || opts?.id || 0);
+	await refresh();
+	const p = plant.value;
+	if (p) {
+		cycle.value = p.waterCycleDays;
+		autoSeason.value = p.autoSeason !== 0;
+		overdue.value = p.waterOverdueRemind !== 0;
+		time.value = p.waterRemindTime || "09:00";
+		if (p.id > 0 && !p.waterRemindTime) {
+			try {
+				time.value = (await messageSetting()).remindTime || time.value;
+			} catch {}
+		}
+	}
+	ready.value = true;
+	if (p?.speciesName) {
+		try {
+			const species = await searchSpecies(p.speciesName);
+			referenceDays.value =
+				species?.find((s) => s.id === p.speciesId || s.name === p.speciesName)
+					?.waterCycleDays || 0;
+		} catch {}
+	}
+});
+</script>
+<style scoped>
+.water-hero {
+	gap: 15px;
+	margin-bottom: 18px;
+	padding: 2px 3px 0;
+}
+.plant-cover {
+	width: 40%;
+	height: 140px;
+	border-radius: 15px;
+	flex-shrink: 0;
+}
+.plant-title {
+	font-size: 20px;
+	font-weight: 700;
+}
+.settings-card {
+	padding: 14px 18px;
+	box-shadow: none;
+	margin-bottom: 11px;
+	border-radius: 14px;
+	min-height: 78px;
+}
+.reference {
+	min-height: 87px;
+}
+.reference-days {
+	font-size: 17px;
+}
+.row-title {
+	font-size: 15px;
+	font-weight: 600;
+}
+.stepper {
+	gap: 9px;
+}
+.step {
+	width: 38px;
+	height: 38px;
+	min-height: 38px;
+	border-radius: 50%;
+	font-size: 23px;
+}
+.minus {
+	background: #eef0f1;
+}
+.plus {
+	background: #43ad82;
+	color: #fff;
+}
+.cycle {
+	width: 32px;
+	text-align: center;
+	font-size: 19px;
+}
+.settings-list {
+	padding: 3px 15px;
+}
+.setting-row {
+	min-height: 57px;
+	gap: 12px;
+	border-bottom: 1px solid #f0f1f2;
+}
+.setting-row.last {
+	border-bottom: 0;
+}
+.setting-switch {
+	transform: scale(0.85);
+	transform-origin: right center;
+}
+.soil-tip {
+	margin: 0 7px;
+}
+.save-settings {
+	height: 57px;
+	border-radius: 15px;
+	margin-top: 24px;
+	background: #48ad84;
+	font-size: 17px;
+}
+</style>

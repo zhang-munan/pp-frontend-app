@@ -18,6 +18,7 @@ page {
 	font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 .m-page {
+	--tabbar-height: calc(62px + env(safe-area-inset-bottom));
 	box-sizing: border-box;
 	width: 100%;
 	max-width: 480px;
@@ -59,6 +60,16 @@ page {
 	padding-top: 15px;
 	max-width: 214px;
 	gap: 6px;
+}
+.m-page.m-fixed-nav {
+	overflow: visible;
+}
+.m-fixed-nav .m-nav {
+	position: sticky;
+	top: 0;
+	z-index: 20;
+	flex-shrink: 0;
+	background: inherit;
 }
 .m-title {
 	font-size: 27px;
@@ -223,6 +234,7 @@ button::after,
 	transform: translateX(-50%);
 	width: 100%;
 	max-width: 480px;
+	height: var(--tabbar-height);
 	display: flex;
 	flex-direction: row;
 	padding: 7px 0 calc(8px + env(safe-area-inset-bottom));
@@ -420,7 +432,7 @@ button::after,
 }
 .m-demo {
 	position: absolute;
-	top: calc(var(--head-height, 100px) - 22px);
+	bottom: 2px;
 	left: 16px;
 	max-width: 214px;
 	height: 20px;
@@ -491,4 +503,56 @@ button::after,
 	color: #1f5a43;
 	border-color: #1f5a43;
 	background: #e2ece6;
+}
+
+/* Shared sizing for the account and companion management screens. */
+.mine-design-page .m-card {
+	border-radius: 13px;
+	padding: 12px 13px;
+	margin-bottom: 10px;
+	box-shadow: none;
+}
+.mine-design-page .m-card.m-plain { background: #fff; }
+.mine-design-page .m-heading {
+	font-size: 16px;
+	color: #1d2532;
+}
+.mine-design-page .m-name {
+	font-size: 14px;
+}
+.mine-design-page .m-sub {
+	color: #7d838e;
+}
+.mine-design-page .m-button.full {
+	margin-top: 10px;
+}
+.mine-design-page .m-plain.m-menu-row {
+	justify-content: flex-start;
+	gap: 10px;
+}
+
+.m-page.display-large {
+	font-size: 16px;
+	.m-sub { font-size: 13px; }
+	.m-name, .m-label, .m-menu-row { font-size: 16px; }
+	.m-input, .m-button { font-size: 16px; }
+	.m-header .m-title { font-size: 24px; }
+}
+
+@mixin maoyu-dark-display {
+	background: #1c2421 !important;
+	color: #edf3ef !important;
+	.m-header .m-title, .m-heading, .m-name, .m-label { color: #edf3ef !important; }
+	.record-back-arrow { border-color: #edf3ef; }
+	.m-card, .m-input, .m-textarea, .m-tabbar { background: #2a3530; color: #edf3ef; border-color: #49574e; }
+	.m-card.m-plain { background: #2a3530; }
+	.m-sub, .m-note { color: #bcc9c1; }
+	.m-menu-row { color: #edf3ef; border-color: #3a473f; }
+	.m-button.outline, .m-choice { background: #26312c; color: #8bd3ad; border-color: #598972; }
+	.m-choice.selected { background: #335b47; color: #d8f6e4; }
+}
+
+.m-page.display-dark { @include maoyu-dark-display; }
+@media (prefers-color-scheme: dark) {
+	.m-page.display-system { @include maoyu-dark-display; }
 }

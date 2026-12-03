@@ -1,0 +1,77 @@
+<template>
+	<view class="deworm-pet" :class="{ 'form-pet': form }">
+		<image class="deworm-photo" :src="src" mode="aspectFill" @error="imageFailed = true" />
+		<view class="m-grow">
+			<view class="deworm-pet-name">{{ pet.name }}</view>
+			<template v-if="!form">
+				<view class="deworm-pet-breed">{{ pet.breed || SPECIES_NAMES[pet.species] }}</view>
+				<view class="deworm-pet-copy">陪伴是最好的温柔 <text class="deworm-heart">♥</text></view>
+			</template>
+		</view>
+	</view>
+</template>
+<script setup lang="ts">
+import { computed, ref, watch } from "vue";
+import { SPECIES_NAMES, type PetInfo } from "@/api/pet";
+import { asset, photo } from "@/composables/maoyu";
+
+const props = defineProps<{ pet: PetInfo; form?: boolean }>();
+const imageFailed = ref(false);
+watch(() => props.pet.avatar, () => { imageFailed.value = false; });
+const src = computed(() => {
+	if (props.pet.avatar && !imageFailed.value) return photo(props.pet, "pet");
+	return asset(props.pet.species === 1 ? "pet-profile/dog.webp" : "cat-avatar.jpg");
+});
+</script>
+<style scoped>
+.deworm-pet {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 16px;
+	padding: 10px 12px;
+	border-radius: 13px;
+	background: #fdfefd;
+}
+.deworm-photo {
+	flex-shrink: 0;
+	width: 95px;
+	height: 95px;
+	border-radius: 50%;
+	background: #edf0ea;
+}
+.deworm-pet-name {
+	font-size: 19px;
+	line-height: 1.35;
+	font-weight: 700;
+	color: #171c2b;
+}
+.deworm-pet-breed {
+	margin-top: 6px;
+	color: #656968;
+	font-size: 13px;
+}
+.deworm-pet-copy {
+	margin-top: 5px;
+	color: #777e7b;
+	font-size: 12px;
+}
+.deworm-heart {
+	margin-left: 4px;
+	font-size: 15px;
+	color: #39a974;
+}
+.form-pet {
+	gap: 14px;
+	padding: 12px 13px;
+	margin-bottom: 14px;
+}
+.form-pet .deworm-photo {
+	width: 90px;
+	height: 88px;
+	border-radius: 10px;
+}
+.form-pet .deworm-pet-name {
+	font-size: 18px;
+}
+</style>

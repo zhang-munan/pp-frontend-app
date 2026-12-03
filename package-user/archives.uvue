@@ -1,54 +1,456 @@
 <template>
-	<MPage title="我的档案" back
-		><view v-if="guest" class="m-demo">示例档案，仅供浏览</view
-		><view class="m-between"
-			><text class="m-heading">毛孩子 · {{ visiblePets.length }}</text
-			><button class="m-plain m-green" @tap="open('pet-form')">＋ 添加</button></view
-		><button
-			v-for="p in visiblePets"
-			:key="p.id"
-			class="m-card archive m-plain"
-			@tap="visitPet(p.id)"
+	<MPage :title="managing ? '管理档案' : '我的档案'" back layout="care-design-page">
+		<template v-if="!managing">
+			<view class="archive-tabs" aria-label="档案分类">
+				<button
+					v-for="(label, i) in tabs"
+					:key="label"
+					class="m-plain archive-tab"
+					:class="{ active: tab === i }"
+					@tap="tab = i"
+				>
+					{{ label }}
+				</button>
+			</view>
+			<view class="m-between archive-toolbar">
+				<text
+					>{{ guest ? "示例档案 · " : "" }}宠物 {{ visiblePets.length }} 只 · 植物
+					{{ visiblePlants.length }} 株</text
+				>
+				<button class="m-plain manage-link" @tap="manage">
+					管理排序<MIcon name="chevron" :size="13" />
+				</button>
+			</view>
+		</template>
+		<view v-else class="m-sub drag-hint">长按拖动调整顺序。</view>
+
+		<view
+			v-for="(item, index) in rows"
+			:key="item.key"
+			class="m-card archive-row"
+			:class="{
+				compact: managing,
+				moving: dragKey === item.key || action?.key === item.key,
+				'drop-target': dragKey && dropIndex === index && dragKey !== item.key
+			}"
+			@tap="!managing && visit(item)"
 		>
-			<image class="m-avatar" :src="photo(p, 'pet')" mode="aspectFill" /><view class="m-grow"
-				><view class="m-name">{{ p.name }}</view
-				><view class="m-sub"
-					>{{ p.breed || SPECIES_NAMES[p.species] }} · {{ ageText(p.birthday) }}</view
-				></view
-			><MIcon name="chevron" color="muted" /></button
-		><view class="m-between m-section"
-			><text class="m-heading">绿叶子 · {{ visiblePlants.length }}</text
-			><button class="m-plain m-green" @tap="open('plant-form')">＋ 添加</button></view
-		><button
-			v-for="p in visiblePlants"
-			:key="p.id"
-			class="m-card archive m-plain"
-			@tap="open('plant-detail', 'id=' + p.id)"
-		>
-			<image class="m-avatar" :src="photo(p)" mode="aspectFill" /><view class="m-grow"
-				><view class="m-name">{{ p.name }}</view
-				><view class="m-sub">{{ p.speciesName }} · {{ waterText(p) }}</view></view
-			><MIcon name="chevron" color="muted" /></button
-		><button class="m-button full" @tap="open('companion')">添加新伙伴</button></MPage
-	>
+			<button
+				v-if="managing"
+				class="m-plain sort-handle"
+				:aria-label="'调整' + item.name + '的顺序'"
+				@longpress="startDrag(item.key, index, $event)"
+				@touchmove.stop.prevent="moveDrag($event)"
+				@touchend="endDrag"
+				@touchcancel="cancelDrag"
+				@tap="choosePosition(index)"
+			>
+				<view class="handle-line" /><view class="handle-line" /><view class="handle-line" />
+			</button>
+			<image
+				class="archive-photo"
+				:src="failed[item.key] ? item.fallback : item.image"
+				mode="aspectFill"
+				@error="failed[item.key] = true"
+			/>
+			<view class="m-grow archive-copy"
+				><view class="archive-name">{{ item.name }}</view
+				><view class="m-sub">{{ item.species }}</view
+				><view v-if="!managing && item.detail" class="m-sub">{{ item.detail }}</view></view
+			>
+			<button v-if="managing" class="m-plain manage-link" @tap="action = item">编辑</button>
+			<MIcon v-else name="chevron" color="muted" :size="17" />
+		</view>
+		<view v-if="!rows.length" class="m-card m-empty">这里还没有档案</view>
+		<button v-if="!managing" class="m-button full add-archive" @tap="open('companion')">
+			<MIcon name="plus" color="white" :size="23" />添加小伙伴
+		</button>
+		<button v-else class="m-button full finish-sort" @tap="finishSort">完成</button>
+
+		<view v-if="action" class="action-mask" @tap="!deleting && (action = null)">
+			<view class="action-sheet" @tap.stop>
+				<view class="sheet-top"
+					><view class="sheet-grip" /><view>{{ action.name }}的档案</view></view
+				>
+				<button class="m-plain sheet-option" @tap="editArchive">编辑档案</button>
+				<button class="m-plain sheet-option" @tap="exportArchive">导出档案</button>
+				<button
+					class="m-plain sheet-option delete"
+					:disabled="deleting"
+					@tap="removeArchive"
+				>
+					删除档案
+				</button>
+				<button
+					class="m-plain sheet-option cancel"
+					:disabled="deleting"
+					@tap="action = null"
+				>
+					取消
+				</button>
+			</view>
+		</view>
+	</MPage>
 </template>
 <script setup lang="ts">
+import { computed, ref } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
-import { SPECIES_NAMES } from "@/api/pet";
-import { useMaoyu, photo, open, ageText, waterText } from "@/composables/maoyu";
-const { guest, visiblePets, visiblePlants, selectedPet, refresh } = useMaoyu();
-function visitPet(id: number) {
-	selectedPet.value = id;
-	uni.switchTab({ url: "/pages/pet" });
+import { useStore } from "@/.cool";
+import { deletePet, SPECIES_NAMES } from "@/api/pet";
+import { deletePlant, LOCATION_NAMES } from "@/api/plant";
+import { ageText, asset, open, photo, requireLogin, useMaoyu } from "@/composables/maoyu";
+
+interface ArchiveItem {
+	key: string;
+	id: number;
+	kind: "pet" | "plant";
+	name: string;
+	species: string;
+	detail: string;
+	image: string;
+	fallback: string;
 }
-onShow(refresh);
+const { guest, visiblePets, visiblePlants, selectedPet, refresh } = useMaoyu();
+const user = useStore().user;
+const tabs = ["全部", "毛孩子", "绿叶子"];
+const tab = ref(0);
+const managing = ref(false);
+const order = ref<string[]>([]);
+const failed = ref<Record<string, boolean>>({});
+const action = ref<ArchiveItem | null>(null);
+const deleting = ref(false);
+const dragKey = ref("");
+const dropIndex = ref(-1);
+let dragOrigin = 0;
+let dragIndex = 0;
+let skipPosition = false;
+let resetPositionTimer: ReturnType<typeof setTimeout>;
+const storageKey = computed(() => "maoyu_archive_order:" + (user.info.value?.id ?? "guest"));
+const items = computed<ArchiveItem[]>(() => [
+	...visiblePets.value.map((p) => ({
+		key: "pet-" + p.id,
+		id: p.id,
+		kind: "pet" as const,
+		name: p.name,
+		species: p.breed || SPECIES_NAMES[p.species] || "宠物",
+		detail: p.birthday ? ageText(p.birthday) : "",
+		image: photo(p, "pet"),
+		fallback: asset("cat-avatar.jpg")
+	})),
+	...visiblePlants.value.map((p) => ({
+		key: "plant-" + p.id,
+		id: p.id,
+		kind: "plant" as const,
+		name: p.name,
+		species: p.speciesName || "绿植",
+		detail: LOCATION_NAMES[p.location] || "",
+		image: photo(p),
+		fallback: photo({ speciesName: p.speciesName })
+	}))
+]);
+const ordered = computed(() => {
+	const rank = new Map(order.value.map((key, i) => [key, i]));
+	return [...items.value].sort(
+		(a, b) => (rank.get(a.key) ?? Infinity) - (rank.get(b.key) ?? Infinity)
+	);
+});
+const rows = computed(() =>
+	managing.value || !tab.value
+		? ordered.value
+		: ordered.value.filter((p) => p.kind === (tab.value === 1 ? "pet" : "plant"))
+);
+function visit(item: ArchiveItem) {
+	if (item.kind === "plant") open("plant-detail", "id=" + item.id);
+	else {
+		selectedPet.value = item.id;
+		uni.switchTab({ url: "/pages/pet" });
+	}
+}
+function manage() {
+	if (requireLogin()) open("archives", "manage=1");
+}
+function startDrag(key: string, index: number, e: any) {
+	dragKey.value = key;
+	dragIndex = index;
+	dropIndex.value = index;
+	dragOrigin = e.touches?.[0]?.clientY ?? e.changedTouches?.[0]?.clientY ?? e.detail?.y ?? 0;
+	clearTimeout(resetPositionTimer);
+	skipPosition = true;
+}
+function moveDrag(e: any) {
+	const finger = e.touches?.[0];
+	if (!dragKey.value || !finger) return;
+	dropIndex.value = Math.max(
+		0,
+		Math.min(
+			ordered.value.length - 1,
+			dragIndex + Math.round((finger.clientY - dragOrigin) / 83)
+		)
+	);
+}
+function reorder(from: number, to: number) {
+	const next = ordered.value.map((p) => p.key);
+	if (from === to || !next[from] || !next[to]) return;
+	const [key] = next.splice(from, 1);
+	next.splice(to, 0, key);
+	order.value = next;
+}
+function cancelDrag() {
+	dragKey.value = "";
+	dropIndex.value = -1;
+	resetPositionTimer = setTimeout(() => {
+		skipPosition = false;
+	}, 300);
+}
+function endDrag() {
+	if (!dragKey.value) return;
+	reorder(dragIndex, dropIndex.value);
+	cancelDrag();
+}
+function choosePosition(index: number) {
+	if (skipPosition || ordered.value.length < 2) return;
+	const itemList = [];
+	const positions = [];
+	if (index > 0) {
+		itemList.push("上移一位");
+		positions.push(index - 1);
+	}
+	if (index < ordered.value.length - 1) {
+		itemList.push("下移一位");
+		positions.push(index + 1);
+	}
+	uni.showActionSheet({ itemList, success: (e) => reorder(index, positions[e.tapIndex]) });
+}
+function finishSort() {
+	if (!guest.value)
+		uni.setStorageSync(
+			storageKey.value,
+			ordered.value.map((p) => p.key)
+		);
+	uni.navigateBack({ fail: () => uni.redirectTo({ url: "/package-user/archives" }) });
+}
+function editArchive() {
+	const item = action.value;
+	if (!item) return;
+	action.value = null;
+	open(
+		item.kind === "pet" ? "pet-form" : "plant-form",
+		(item.kind === "pet" ? "petId=" : "id=") + item.id
+	);
+}
+function exportArchive() {
+	const item = action.value;
+	if (!item) return;
+	action.value = null;
+	open(
+		"data-export",
+		"scope=" + item.kind + "&targetId=" + item.id + "&name=" + encodeURIComponent(item.name)
+	);
+}
+function removeArchive() {
+	const item = action.value;
+	if (!item || deleting.value) return;
+	uni.showModal({
+		title: "删除「" + item.name + "」的档案？",
+		content: "相关记录也会一并删除。",
+		confirmColor: "#d84948",
+		success: async (res) => {
+			if (!res.confirm) return;
+			deleting.value = true;
+			try {
+				if (item.kind === "pet") await deletePet(item.id);
+				else await deletePlant(item.id);
+				action.value = null;
+				await refresh();
+				uni.showToast({ title: "档案已删除" });
+			} catch {
+				/* The request layer reports the error. */
+			} finally {
+				deleting.value = false;
+			}
+		}
+	});
+}
+onLoad((opts) => {
+	managing.value = opts?.manage === "1";
+});
+let currentKey = "";
+onShow(async () => {
+	await refresh();
+	if (managing.value && guest.value) {
+		managing.value = false;
+		return;
+	}
+	if (!managing.value || currentKey !== storageKey.value) {
+		currentKey = storageKey.value;
+		const saved = uni.getStorageSync(currentKey);
+		order.value = Array.isArray(saved) ? saved : [];
+	}
+});
 </script>
 <style scoped>
-.archive {
+.archive-tabs {
+	display: flex;
+	flex-direction: row;
+	padding: 3px;
+	background: #fff;
+	border-radius: 16px;
+}
+.archive-tab {
+	flex: 1;
+	min-height: 40px;
+	border-radius: 14px;
+	font-size: 14px;
+	color: #666c78;
+}
+.archive-tab.active {
+	background: #51ac86;
+	color: white;
+	font-weight: 600;
+}
+.archive-toolbar {
+	min-height: 48px;
+	font-size: 13px;
+	color: #252d3a;
+}
+.manage-link {
+	gap: 2px;
+	min-height: 38px;
+	color: #339d76;
+	font-size: 13px;
+}
+.archive-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 14px;
+	min-height: 118px;
+	padding: 8px 13px 8px 9px;
+	margin-bottom: 9px;
+	box-shadow: none;
+	border-radius: 15px;
+	border: 1px solid transparent;
+}
+.archive-photo {
+	width: 108px;
+	height: 104px;
+	border-radius: 10px;
+	flex-shrink: 0;
+}
+.archive-name {
+	font-size: 17px;
+	font-weight: 650;
+	margin-bottom: 3px;
+}
+.archive-copy {
+	overflow: hidden;
+}
+.archive-copy .m-sub {
+	font-size: 13px;
+}
+.add-archive {
+	border-radius: 15px;
+	min-height: 53px;
+	margin-top: 10px;
+}
+.drag-hint {
+	margin: 1px 0 9px;
+}
+.archive-row.compact {
+	min-height: 75px;
+	height: 75px;
+	padding: 6px 15px 6px 8px;
+	gap: 11px;
+	margin-bottom: 8px;
+	border-radius: 10px;
+}
+.compact .archive-photo {
+	width: 62px;
+	height: 62px;
+	border-radius: 7px;
+}
+.compact .archive-name {
+	font-size: 15px;
+}
+.compact .m-sub {
+	font-size: 12px;
+}
+.compact.moving,
+.compact.drop-target {
+	border-color: #4ba986;
+	background: #f1f8f4;
+}
+.sort-handle {
+	flex-direction: column;
+	gap: 3px;
+	width: 24px;
+	flex-shrink: 0;
+	touch-action: none;
+}
+.handle-line {
+	width: 14px;
+	height: 1px;
+	background: #8e9f9b;
+}
+.finish-sort {
+	width: 64%;
+	align-self: center;
+	min-height: 38px;
+	border-radius: 8px;
+	margin-top: 25px;
+}
+.action-mask {
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	background: rgba(20, 32, 23, 0.09);
+}
+.action-sheet {
 	width: 100%;
-	gap: 12px;
-	text-align: left;
-	justify-content: flex-start;
+	max-width: 480px;
+	background: #fff;
+	border-radius: 22px 22px 0 0;
+	padding-bottom: env(safe-area-inset-bottom);
+	text-align: center;
+	overflow: hidden;
+}
+.sheet-top {
+	padding: 10px 0 11px;
+	font-size: 18px;
+	font-weight: 650;
+}
+.sheet-grip {
+	margin: 0 auto 12px;
+	width: 32px;
+	height: 4px;
+	border-radius: 3px;
+	background: #c7c9c9;
+}
+.sheet-option {
+	width: 100%;
+	min-height: 46px;
+	border-top: 1px solid #f2f2f2;
+	font-size: 15px;
+}
+.sheet-option.delete {
+	color: #db3f41;
+}
+.sheet-option.cancel {
+	border-top: 7px solid #f4f5f4;
+	min-height: 55px;
+}
+@media (max-width: 370px) {
+	.archive-photo {
+		width: 94px;
+		height: 94px;
+	}
+	.archive-row {
+		min-height: 110px;
+	}
 }
 </style>

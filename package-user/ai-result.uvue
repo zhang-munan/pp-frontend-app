@@ -1,13 +1,41 @@
 <template>
-	<MPage :title="pageTitle" back>
+	<MPage :title="pageTitle" layout="care-design-page" back>
 		<view v-if="loading" class="m-note">正在加载…</view>
 		<view v-else-if="error" class="m-error" @tap="load">{{ error }} · 点击重试</view>
+		<template v-else-if="petMatch">
+			<image class="pet-result-photo" :src="image || asset('cat-avatar.jpg')" mode="aspectFill" />
+			<view v-for="candidate in petOptions" :key="candidate.name">
+				<button class="m-plain pet-candidate" :class="{ selected: selectedBreed === candidate.name }" :aria-pressed="selectedBreed === candidate.name" @tap="selectedBreed = candidate.name">
+					<view class="pet-candidate-icon"><MIcon name="paw" :size="22" /></view>
+					<view class="m-grow">
+						<view class="m-name">{{ candidate.name }}</view>
+						<view v-if="candidate.reason" class="m-sub">{{ candidate.reason }}</view>
+					</view>
+					<view class="candidate-radio" />
+				</button>
+			</view>
+			<view class="m-card m-row pet-disclaimer">
+				<MIcon name="help" color="muted" :size="19" /><text class="m-grow">{{ disclaimer }}</text>
+			</view>
+			<view class="m-row actions">
+				<button class="m-button outline m-grow" @tap="retake">重新拍摄</button>
+				<button class="m-button m-grow" :disabled="!selectedBreed" @tap="createFrom(selectedBreed)">使用此品种</button>
+			</view>
+		</template>
 		<template v-else-if="identify"
 			><view class="m-card hero"
-				><image class="hero-photo" :src="image || asset('monstera.jpg')" mode="aspectFill" /><view class="m-grow"
+				><image
+					class="hero-photo"
+					:src="
+						image || asset(identify.kind === 'pet' ? 'cat-avatar.jpg' : 'monstera.jpg')
+					"
+					mode="aspectFill"
+				/><view class="m-grow"
 					><template v-if="identify.confident"
 						><view class="m-heading">{{ identify.name }}</view
-						><view v-if="identify.species?.scientificName" class="sci">{{ identify.species.scientificName }}</view
+						><view v-if="identify.species?.scientificName" class="sci">{{
+							identify.species.scientificName
+						}}</view
 						><view class="tag">匹配度 {{ Math.round(identify.confidence * 100) }}%</view
 						><view class="hero-copy">{{ identify.description }}</view></template
 					><template v-else
@@ -24,11 +52,14 @@
 				><view class="m-heading">养护参数</view
 				><view class="params"
 					><view class="param"
-						><MIcon name="water" :size="20" /><text class="m-name">每 {{ identify.species.waterCycleDays }} 天</text
+						><MIcon name="water" :size="20" /><text class="m-name"
+							>每 {{ identify.species.waterCycleDays }} 天</text
 						><text class="m-sub">浇水</text></view
 					><view class="param"
 						><MIcon name="leaf" color="amber" :size="20" /><text class="m-name">{{
-							identify.species.fertilizeCycleDays ? "每 " + identify.species.fertilizeCycleDays + " 天" : "少量"
+							identify.species.fertilizeCycleDays
+								? "每 " + identify.species.fertilizeCycleDays + " 天"
+								: "少量"
 						}}</text
 						><text class="m-sub">施肥</text></view
 					><view class="param"
@@ -45,20 +76,30 @@
 				><view class="m-sub tips">{{ identify.species.tips || identify.tips }}</view></view
 			>
 			<view v-else-if="identify.confident && identify.tips" class="m-card"
-				><view class="m-heading">养护要点</view><view class="hero-copy">{{ identify.tips }}</view></view
+				><view class="m-heading">养护要点</view
+				><view class="hero-copy">{{ identify.tips }}</view></view
 			>
 			<view v-if="candidates.length" class="m-card"
-				><view class="m-heading">{{ identify.confident ? "也可能是" : "可能是以下品种" }}</view
+				><view class="m-heading">{{
+					identify.confident ? "也可能是" : "可能是以下品种"
+				}}</view
 				><view class="candidates"
-					><button v-for="c in candidates" :key="c.name" class="m-plain candidate" @tap="createFrom(c.name)">
+					><button
+						v-for="c in candidates"
+						:key="c.name"
+						class="m-plain candidate"
+						@tap="createFrom(c.name)"
+					>
 						<view class="m-row"
-							><text class="m-name">{{ c.name }}</text><text class="tag">可能是</text></view
-						><view class="m-sub">{{ c.reason || "点击用这个品种建档" }}</view></button
-					></view
+							><text class="m-name">{{ c.name }}</text
+							><text class="tag">可能是</text></view
+						><view class="m-sub">{{ c.reason || "点击用这个品种建档" }}</view>
+					</button></view
 				></view
 			>
 			<view v-if="!identify.confident" class="m-card"
-				><view class="m-row"><MIcon name="sun" color="amber" /><text class="m-name">拍照小提示</text></view
+				><view class="m-row"
+					><MIcon name="sun" color="amber" /><text class="m-name">拍照小提示</text></view
 				><view class="m-sub tip-line">✓ 在光线充足的环境下拍摄</view
 				><view class="m-sub tip-line">✓ 尽量拍清楚叶片的形状、纹理和颜色</view
 				><view class="m-sub tip-line">✓ 宠物尽量拍正脸和全身</view></view
@@ -66,13 +107,18 @@
 			<view class="m-note">{{ disclaimer }}</view>
 			<template v-if="identify.confident"
 				><button class="m-button full" @tap="createFrom(identify.name)">
-					<MIcon name="plus" color="white" :size="18" />一键建档
-				</button
+					<MIcon name="plus" color="white" :size="18" />一键建档</button
 				><view class="m-row actions"
 					><button
 						v-if="identify.kind === 'plant'"
 						class="m-button outline m-grow"
-						@tap="open('plant-guide', 'name=' + encodeURIComponent(identify.species?.name || identify.name))"
+						@tap="
+							open(
+								'plant-guide',
+								'name=' +
+									encodeURIComponent(identify.species?.name || identify.name)
+							)
+						"
 					>
 						养护攻略</button
 					><button class="m-button outline m-grow" @tap="followUp">继续追问</button></view
@@ -80,20 +126,32 @@
 			><template v-else
 				><button class="m-button full" @tap="retake">
 					<MIcon name="camera" color="white" :size="18" />重拍一张</button
-				><button class="m-button full outline" @tap="open('plant-form', 'mode=search')">
+				><button
+					v-if="identify.kind !== 'pet'"
+					class="m-button full outline"
+					@tap="open('plant-form', 'mode=search')"
+				>
 					<MIcon name="search" :size="18" />搜索品种</button
-				><button class="m-button full outline" @tap="open('plant-form')">
+				><button
+					class="m-button full outline"
+					@tap="open(identify.kind === 'pet' ? 'pet-form' : 'plant-form')"
+				>
 					<MIcon name="edit" :size="18" />手动填写
 				</button></template
 			></template
 		>
 		<template v-else-if="analysis"
 			><view class="m-card hero"
-				><image class="hero-photo" :src="image || photo(target, target?.type === 1 ? 'pet' : 'plant')" mode="aspectFill" /><view
-					class="m-grow"
+				><image
+					class="hero-photo"
+					:src="image || photo(target, target?.type === 1 ? 'pet' : 'plant')"
+					mode="aspectFill"
+				/><view class="m-grow"
 					><view class="m-heading">{{ heading }}</view
 					><view v-if="target?.sub" class="m-sub">{{ target.sub }}</view
-					><view class="urgency" :class="'u' + analysis.urgency">{{ URGENCY[analysis.urgency] }}</view
+					><view class="urgency" :class="'u' + analysis.urgency">{{
+						URGENCY[analysis.urgency]
+					}}</view
 					><view class="quote">{{ analysis.summary }}</view></view
 				></view
 			>
@@ -102,7 +160,8 @@
 				><view v-for="c in analysis.causes" :key="c.title" class="m-row item"
 					><view class="item-icon"><MIcon :name="c.icon || 'leaf'" :size="22" /></view
 					><view class="m-grow"
-						><view class="m-name">{{ c.title }}</view><view class="m-sub">{{ c.content }}</view></view
+						><view class="m-name">{{ c.title }}</view
+						><view class="m-sub">{{ c.content }}</view></view
 					></view
 				></view
 			>
@@ -111,7 +170,8 @@
 				><view v-for="o in analysis.observe" :key="o.title" class="m-row item outline"
 					><view class="item-icon"><MIcon name="search" :size="20" /></view
 					><view class="m-grow"
-						><view class="m-name">{{ o.title }}</view><view class="m-sub">{{ o.content }}</view></view
+						><view class="m-name">{{ o.title }}</view
+						><view class="m-sub">{{ o.content }}</view></view
 					></view
 				></view
 			>
@@ -120,26 +180,39 @@
 				><view v-for="(s, i) in analysis.steps" :key="s.title" class="m-row item outline"
 					><view class="step-no">{{ i + 1 }}</view
 					><view class="m-grow"
-						><view class="m-name">{{ s.title }}</view><view class="m-sub">{{ s.content }}</view></view
+						><view class="m-name">{{ s.title }}</view
+						><view class="m-sub">{{ s.content }}</view></view
 					></view
 				></view
 			>
 			<view class="disclaimer m-row"
-				><MIcon name="help" color="amber" :size="22" /><text class="m-grow">{{ disclaimer }}</text></view
+				><MIcon name="help" color="amber" :size="22" /><text class="m-grow">{{
+					disclaimer
+				}}</text></view
 			>
 			<view class="m-row actions"
 				><button class="m-button outline m-grow" @tap="followUp">继续追问</button
 				><button class="m-button m-grow" @tap="recordObservation">记录观察</button></view
 			></template
 		>
-		<view v-else class="m-card m-empty">这条咨询没有结构化结果<button class="m-button full" @tap="followUp">查看对话</button></view>
+		<view v-else class="m-card m-empty"
+			>这条咨询没有结构化结果<button class="m-button full" @tap="followUp">
+				查看对话
+			</button></view
+		>
 	</MPage>
 </template>
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
-import { aiDetail, type AiAnalysis, type AiIdentify, type AiTarget, type AiConversation } from "@/api/ai";
+import {
+	aiDetail,
+	type AiAnalysis,
+	type AiIdentify,
+	type AiTarget,
+	type AiConversation
+} from "@/api/ai";
 import { LIGHT_NAMES, DIFFICULTY_NAMES } from "@/api/plant";
 import { open, asset, photo } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
@@ -150,17 +223,35 @@ const id = ref(0),
 	analysis = ref<AiAnalysis | null>(null),
 	identify = ref<AiIdentify | null>(null),
 	image = ref(""),
+	selectedBreed = ref(""),
 	disclaimer = ref(""),
 	loading = ref(false),
 	error = ref("");
 const pageTitle = computed(() =>
-	identify.value ? (identify.value.confident ? "识别结果" : "识别不确定") : "分析结果"
+	identify.value
+		? identify.value.confident
+			? identify.value.kind === "plant"
+				? "确认植物"
+				: "确认识别结果"
+			: "识别不确定"
+		: "分析结果"
 );
 const heading = computed(() => {
 	const title = analysis.value?.title || conversation.value?.title || "分析结果";
-	return target.value?.name && !title.includes(target.value.name) ? `${target.value.name} · ${title}` : title;
+	return target.value?.name && !title.includes(target.value.name)
+		? `${target.value.name} · ${title}`
+		: title;
 });
 const candidates = computed(() => identify.value?.candidates || []);
+const petMatch = computed(() => identify.value?.kind === "pet" && identify.value?.confident);
+const petOptions = computed(() => {
+	const result = identify.value;
+	if (!result) return [];
+	return [
+		{ name: result.name, reason: "匹配度 " + Math.round(result.confidence * 100) + "%" },
+		...candidates.value.filter((candidate) => candidate.name !== result.name)
+	];
+});
 async function load() {
 	loading.value = true;
 	error.value = "";
@@ -171,9 +262,18 @@ async function load() {
 		disclaimer.value = d.disclaimer;
 		const index = d.messages.findIndex((m) => m.role === 1 && m.structured);
 		const reply = index >= 0 ? d.messages[index] : null;
-		image.value = d.messages.slice(0, index + 1).reverse().find((m) => m.image)?.image || d.conversation.cover || "";
-		if (reply && d.conversation.mode === 3) identify.value = reply.structured as AiIdentify;
-		else if (reply) analysis.value = reply.structured as AiAnalysis;
+		image.value =
+			d.messages
+				.slice(0, index + 1)
+				.reverse()
+				.find((m) => m.image)?.image ||
+			d.conversation.cover ||
+			"";
+		if (reply && d.conversation.mode === 3) {
+			const result = reply.structured as AiIdentify;
+			identify.value = result;
+			selectedBreed.value = result.name || "";
+		} else if (reply) analysis.value = reply.structured as AiAnalysis;
 	} catch (e) {
 		error.value = errorMessage(e);
 	} finally {
@@ -194,7 +294,10 @@ function createFrom(name: string) {
 	if (!r) return;
 	const photoParam = image.value ? "&photo=" + encodeURIComponent(image.value) : "";
 	if (r.kind === "pet") {
-		open("pet-form", `species=${r.petSpecies ?? 7}&breed=${encodeURIComponent(name)}${photoParam}`);
+		open(
+			"pet-form",
+			`species=${r.petSpecies ?? 7}&breed=${encodeURIComponent(name)}${photoParam}`
+		);
 		return;
 	}
 	const s = name === r.name ? r.species : null;
@@ -217,6 +320,13 @@ onLoad((opts) => {
 });
 </script>
 <style scoped>
+.pet-result-photo { width: 100%; height: 278px; border-radius: 15px; margin-bottom: 12px; }
+.pet-candidate.m-plain { background: #fff; width: 100%; gap: 11px; text-align: left; border: 1px solid #edf0ec; border-radius: 11px; padding: 9px; margin-bottom: 8px; min-height: 57px; }
+.pet-candidate.selected { background: #edf8f1; border-color: #48aa7b; }
+.pet-candidate-icon { width: 39px; height: 39px; border-radius: 9px; background: #e8f4ec; align-items: center; justify-content: center; }
+.candidate-radio { width: 18px; height: 18px; border: 1px solid #a5b4a9; border-radius: 100%; flex-shrink: 0; }
+.selected .candidate-radio { background: #48aa7b; border: 3px solid #fff; outline: 1px solid #48aa7b; }
+.pet-disclaimer { gap: 8px; background: #f0f2f1; color: #69756e; font-size: 12px; }
 .hero {
 	display: flex;
 	flex-direction: row;

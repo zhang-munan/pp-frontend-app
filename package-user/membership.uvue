@@ -1,65 +1,141 @@
 <template>
-	<MPage title="毛与叶 Plus" back
-		><view v-if="status?.isPlus" class="member-card"
-			><view class="m-grow"
-				><view class="member-title">毛与叶 <text class="plus">Plus</text></view
-				><view class="m-sub">{{
-					status.isLifetime ? "终身会员 · 长期有效" : `有效期至 ${status.expireTime?.slice(0, 10)}`
-				}}</view></view
-			><MIcon name="crown" color="amber" :size="44" /></view
-		><view v-else class="plus-hero"
-			><MIcon name="paw" color="amber" :size="40" /><view class="m-heading"
-				>让爱更科学 陪伴更长久</view
-			><view class="m-sub">解锁更多专业功能，守护毛孩子的健康生活</view></view
-		><view class="m-card"
-			><view class="m-heading">{{ status?.isPlus ? "我的权益" : "Plus 权益" }}</view
-			><view class="benefit" v-for="item in benefits" :key="item.title"
-				><view class="benefit-icon"><MIcon :name="item.icon" :size="20" /></view
-				><view class="m-grow"
+	<MPage :title="showCenter ? '我的会员' : '毛与叶 Plus'" back layout="mine-design-page">
+		<view v-if="error" class="m-error" @tap="load">{{ error }} · 点击重试</view>
+		<template v-if="showCenter && status">
+			<view class="member-card">
+				<view class="member-title">毛与叶 <text class="plus">Plus</text></view>
+				<view class="plan-name">{{
+					status?.isLifetime ? "终身会员" : recentOrders[0]?.productName || "Plus 会员"
+				}}</view>
+				<view class="m-sub">{{
+					status?.isLifetime
+						? "长期有效"
+						: "有效期至 " + (status?.expireTime?.slice(0, 10) || "—")
+				}}</view>
+				<image
+					class="member-art"
+					:src="asset('mine-design/member-leaves.webp')"
+					mode="aspectFill"
+				/>
+				<text class="member-chip">会员已生效</text>
+			</view>
+			<view class="m-card member-menu">
+				<button class="m-menu-row m-plain" @tap="open('membership', 'view=benefits')">
+					<MIcon name="crown" color="amber" :size="20" /><text>我的权益</text
+					><MIcon name="chevron" color="muted" :size="15" />
+				</button>
+				<button class="m-menu-row m-plain" @tap="open('orders')">
+					<MIcon name="file" color="muted" :size="20" /><text>购买记录</text
+					><MIcon name="chevron" color="muted" :size="15" />
+				</button>
+				<button class="m-menu-row m-plain" @tap="openAgreement">
+					<MIcon name="book" color="muted" :size="20" /><text>会员协议</text
+					><MIcon name="chevron" color="muted" :size="15" />
+				</button>
+			</view>
+			<view class="m-heading member-section">我的使用额度</view>
+			<view class="quota-cards">
+				<view class="m-card m-row quota-card"
+					><MIcon name="chat" :size="27" /><view
+						><view class="quota-label">AI 问答</view
+						><view class="m-green">不限次数</view></view
+					></view
+				>
+				<view class="m-card m-row quota-card"
+					><MIcon name="file" :size="27" /><view
+						><view class="quota-label">宠物与植物档案</view
+						><view class="m-green">不限数量</view></view
+					></view
+				>
+			</view>
+			<view class="m-heading member-section">购买记录</view>
+			<view class="m-card">
+				<view v-if="!recentOrders.length" class="m-sub">暂无购买记录</view>
+				<view class="m-between purchase-row" v-for="order in recentOrders" :key="order.id"
+					><text>{{ (order.payTime || order.createTime || "").slice(0, 10) }}</text
+					><text>{{ order.productName }}</text
+					><text>¥{{ shortYuan(order.payAmount) }}</text></view
+				>
+			</view>
+			<view v-if="!status?.isLifetime" class="m-sub"
+				>当前套餐无自动续费，到期后可手动续期。</view
+			>
+			<button
+				v-if="!status?.isLifetime"
+				class="m-button full member-cta"
+				@tap="open('membership', 'view=renew')"
+			>
+				续购会员
+			</button>
+		</template>
+		<template v-else>
+			<view class="plus-hero">
+				<image
+					class="plus-mark"
+					:src="asset('mine-design/plus-mark.webp')"
+					mode="aspectFit"
+				/>
+				<view class="m-heading">让爱更科学 陪伴更长久</view>
+				<view class="m-sub">解锁更多专业功能，守护毛孩子的健康生活</view>
+			</view>
+			<view class="m-card benefit" v-for="item in benefits" :key="item.title">
+				<view class="benefit-icon"><MIcon :name="item.icon" :size="21" /></view>
+				<view class="m-grow"
 					><view class="benefit-title">{{ item.title }}</view
 					><view class="m-sub">{{ item.desc }}</view></view
-				></view
-			></view
-		><view v-if="error" class="m-error" @tap="load">{{ error }} · 点击重试</view
-		><template v-if="!status?.isLifetime && products.length"
-			><view class="m-heading m-section">{{ status?.isPlus ? "续费" : "选择套餐" }}</view
-			><view class="prices"
-				><button
-					v-for="p in products"
-					:key="p.id"
-					class="price m-plain"
-					:class="{ selected: selectedId === p.id }"
-					@tap="selectedId = p.id"
 				>
-					<text class="price-name">{{ PLAN_NAMES[p.planType] || p.name }}</text
-					><text v-if="p.firstYear" class="m-sub">首年</text
-					><text class="amount">¥{{ shortYuan(p.payAmount) }}</text
-					><text v-if="p.payAmount < p.sellPrice" class="strike"
-						>¥{{ shortYuan(p.sellPrice) }}</text
-					><text v-else-if="p.tagContent" class="tag">{{ p.tagContent }}</text>
+			</view>
+			<template v-if="!status?.isLifetime && products.length && screen !== 'benefits'">
+				<view class="prices">
+					<button
+						v-for="p in products"
+						:key="p.id"
+						class="price m-plain"
+						:class="{ selected: selectedId === p.id }"
+						@tap="selectedId = p.id"
+					>
+						<text class="price-name">{{ PLAN_NAMES[p.planType] || p.name }}</text>
+						<view
+							><text v-if="p.firstYear" class="first-year">首年 </text
+							><text class="amount">¥{{ shortYuan(p.payAmount) }}</text></view
+						>
+						<text v-if="p.payAmount < p.sellPrice" class="strike"
+							>¥{{ shortYuan(p.sellPrice) }}</text
+						><text v-else-if="p.tagContent" class="tag">{{ p.tagContent }}</text>
+						<view v-if="selectedId === p.id" class="plan-check"
+							><MIcon name="check" color="white" :size="9"
+						/></view>
+					</button>
+				</view>
+				<view class="m-note buy-note">核心记录与提醒永久免费。</view>
+				<template v-if="canBuy">
+					<view class="agree" @tap="agreed = !agreed"
+						><view class="checkbox" :class="{ checked: agreed }"
+							><MIcon v-if="agreed" name="check" color="white" :size="12" /></view
+						><text>我已阅读并同意</text
+						><text class="m-green" @tap.stop="openAgreement"
+							>《毛与叶 Plus 服务协议》</text
+						></view
+					>
+					<view class="m-note buy-note">一次性购买，不自动续费。</view>
+					<button class="m-button full" :disabled="!agreed || !selected" @tap="buy">
+						{{ status?.isPlus ? "立即续费" : "立即开通" }}
+					</button>
+				</template>
+				<view v-else class="m-card"
+					><view class="m-name">iOS 暂不支持购买</view
+					><view class="m-sub">请在支持购买的设备中开通。</view></view
+				>
+			</template>
+			<view v-if="!guest" class="m-row member-links"
+				><button class="m-plain m-link" @tap="open('orders')">购买记录</button
+				><button class="m-plain m-link" @tap="open('badges')">皮肤与徽章</button
+				><button v-if="screen === 'benefits'" class="m-plain m-link" @tap="openAgreement">
+					会员协议
 				</button></view
-			><view class="m-note">核心记录与提醒永久免费 · 一次性购买，不自动续费</view
-			><template v-if="canBuy"
-				><view class="agree" @tap="agreed = !agreed"
-					><view class="checkbox" :class="{ checked: agreed }"
-						><MIcon v-if="agreed" name="check" color="white" :size="12" /></view
-					><text>我已阅读并同意</text
-					><text class="m-green" @tap.stop="openAgreement">《毛与叶 Plus 服务协议》</text></view
-				><button class="m-button full" :disabled="!agreed || !selected" @tap="buy">
-					{{ status?.isPlus ? "立即续费" : "立即开通" }}
-				</button></template
-			><view v-else class="m-card m-section"
-				><view class="m-name">iOS 暂不支持购买</view
-				><view class="m-sub">根据苹果平台规定，请在安卓手机或电脑版微信中开通。</view></view
-			></template
-		><view v-if="!guest" class="m-card m-section"
-			><button class="m-menu-row m-plain" @tap="open('orders')">
-				<MIcon name="file" color="muted" :size="20" /><text>购买记录</text
-				><MIcon name="chevron" color="muted" :size="15" /></button
-			><button class="m-menu-row m-plain" @tap="openAgreement">
-				<MIcon name="book" color="muted" :size="20" /><text>会员协议</text
-				><MIcon name="chevron" color="muted" :size="15" /></button></view
-	></MPage>
+			>
+		</template>
+	</MPage>
 </template>
 <script setup lang="ts">
 import { ref, computed } from "vue";
@@ -67,13 +143,15 @@ import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import {
 	memberStatus,
+	orderList,
+	type OrderInfo,
 	productList,
 	isIOS,
 	PLAN_NAMES,
 	type MemberStatus,
 	type ProductInfo
 } from "@/api/order";
-import { useMaoyu, open, requireLogin } from "@/composables/maoyu";
+import { useMaoyu, open, requireLogin, asset } from "@/composables/maoyu";
 import { shortYuan } from "@/utils/money";
 import { errorMessage } from "@/utils/error";
 const { guest, refresh } = useMaoyu();
@@ -82,6 +160,9 @@ const status = ref<MemberStatus | null>(null),
 	selectedId = ref(0),
 	agreed = ref(false),
 	error = ref("");
+const screen = ref("");
+const recentOrders = ref<OrderInfo[]>([]);
+const showCenter = computed(() => !!status.value?.isPlus && !screen.value);
 const benefits = [
 	{ icon: "chat", title: "无限 AI 问诊与识别", desc: "随时提问，拍照识别，获取专业建议" },
 	{ icon: "file", title: "无限档案数量", desc: "宠物与植物不限数量，完整记录不设上限" },
@@ -106,8 +187,28 @@ async function load() {
 			productList(),
 			guest.value ? Promise.resolve(null) : memberStatus()
 		]);
-		products.value = list || [];
+		const terms = new Set<string>();
+		products.value = [...(list || [])]
+			.sort((a, b) => a.planType - b.planType)
+			.filter((product) => {
+				const key = [
+					product.planType,
+					product.durationDays,
+					product.sellPrice,
+					product.payAmount,
+					product.firstYear
+				].join(":");
+				if (terms.has(key)) return false;
+				terms.add(key);
+				return true;
+			});
 		status.value = s;
+		if (showCenter.value) {
+			const orders = await orderList(1, 10).catch(() => null);
+			recentOrders.value = (orders?.list || [])
+				.filter((order) => order.status === 1)
+				.slice(0, 3);
+		}
 		if (!products.value.some((p) => p.id === selectedId.value)) {
 			const year = products.value.find((p) => p.planType === 1);
 			selectedId.value = (year || products.value[0])?.id || 0;
@@ -116,6 +217,9 @@ async function load() {
 		error.value = errorMessage(e, "套餐加载失败");
 	}
 }
+onLoad((opts) => {
+	screen.value = opts?.view || "";
+});
 onShow(async () => {
 	await refresh();
 	await load();
@@ -123,111 +227,211 @@ onShow(async () => {
 </script>
 <style scoped>
 .plus-hero {
-	background: #fff4d9;
-	border-radius: 16px;
-	padding: 24px 16px;
 	text-align: center;
-	align-items: center;
-	gap: 8px;
-	margin-bottom: 14px;
+	padding: 0 8px 13px;
 }
-.member-card {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	background: linear-gradient(120deg, #fff1cf, #fdf7e8);
-	border-radius: 16px;
-	padding: 22px 18px;
-	margin-bottom: 14px;
+.plus-mark {
+	width: 96px;
+	height: 48px;
+	margin-bottom: 3px;
 }
-.member-title {
-	font-size: 22px;
-	font-weight: 700;
-	color: #5b4216;
+.plus-hero .m-heading {
+	font-size: 17px;
 }
-.plus {
-	color: #c8962e;
-	font-style: italic;
+.plus-hero .m-sub {
+	font-size: 11px;
 }
-.benefit {
+.m-card.benefit {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 	gap: 12px;
-	margin-top: 14px;
+	border-radius: 10px;
+	padding: 7px 11px;
+	margin-bottom: 7px;
 }
 .benefit-icon {
-	width: 38px;
-	height: 38px;
-	border-radius: 50%;
-	background: #edf7f0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
+	width: 40px;
+	height: 40px;
 	flex-shrink: 0;
-}
-.benefit-title {
-	font-size: 15px;
-	font-weight: 600;
-}
-.prices {
+	border-radius: 50%;
+	background: #eaf5ef;
 	display: flex;
 	flex-direction: row;
-	gap: 9px;
+	align-items: center;
+	justify-content: center;
+}
+.benefit-title {
+	font-size: 14px;
+	font-weight: 650;
+}
+.benefit .m-sub {
+	font-size: 10px;
+}
+.prices {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 8px;
+	margin: 5px 0 0;
 }
 .price {
+	position: relative;
 	flex: 1;
 	flex-direction: column;
 	gap: 4px;
-	border: 1px solid #e9e8df;
-	border-radius: 12px;
-	padding: 16px 4px;
+	border: 1px solid #e3e6e3;
+	border-radius: 10px;
+	padding: 11px 3px;
+	min-height: 90px;
 	background: #fff;
 }
 .price.selected {
-	border-color: #48aa7b;
-	background: #f1f9f3;
+	border-color: #349f74;
+	background: #eff7f1;
 }
 .price-name {
-	font-size: 14px;
+	font-size: 13px;
 	font-weight: 600;
 }
 .amount {
-	font-size: 27px;
-	color: #18362b;
-	font-weight: 700;
+	font-size: 23px;
+	font-weight: 750;
+}
+.first-year,
+.strike,
+.tag {
+	font-size: 10px;
 }
 .strike {
-	font-size: 11px;
-	color: #a0a6a2;
+	color: #8c9097;
 	text-decoration: line-through;
 }
 .tag {
-	font-size: 11px;
-	color: #f19d21;
+	color: #ad7c27;
+}
+.plan-check {
+	position: absolute;
+	top: 7px;
+	right: 7px;
+	width: 15px;
+	height: 15px;
+	border-radius: 50%;
+	background: #3ba67a;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+}
+.buy-note {
+	font-size: 10px;
+	margin: 7px 0;
 }
 .agree {
 	display: flex;
 	flex-direction: row;
-	align-items: center;
 	justify-content: center;
+	align-items: center;
+	flex-wrap: wrap;
 	gap: 4px;
-	font-size: 12px;
-	color: #747c76;
-	margin-top: 8px;
+	font-size: 11px;
+	margin-top: 10px;
 }
 .checkbox {
 	width: 16px;
 	height: 16px;
 	border-radius: 4px;
-	border: 1px solid #c9cfc9;
+	border: 1px solid #bdc5c0;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	margin-right: 4px;
 }
 .checkbox.checked {
-	background: #48aa7b;
-	border-color: #48aa7b;
+	background: #49a781;
+	border-color: #49a781;
+}
+.member-links {
+	justify-content: center;
+	gap: 15px;
+}
+.member-links .m-link {
+	font-size: 11px;
+	min-height: 32px;
+}
+.member-card {
+	position: relative;
+	padding: 20px 16px;
+	margin-bottom: 11px;
+	min-height: 121px;
+	border-radius: 13px;
+	background: #f2e8d4;
+	overflow: hidden;
+}
+.member-title,
+.plan-name,
+.member-card .m-sub {
+	position: relative;
+	z-index: 1;
+	color: #352a20;
+}
+.member-title {
+	font-size: 22px;
+	font-weight: 700;
+}
+.plus {
+	color: #9f792c;
+	font-style: italic;
+}
+.plan-name {
+	margin: 3px 0 5px;
+}
+.member-art {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	width: 117px;
+	height: 82px;
+}
+.member-chip {
+	position: absolute;
+	right: 11px;
+	top: 12px;
+	border-radius: 12px;
+	padding: 3px 9px;
+	background: #e8c995;
+	color: #674821;
+	font-size: 10px;
+}
+.m-card.member-menu {
+	padding: 0 12px;
+}
+.member-section {
+	margin: 10px 0 7px;
+}
+.quota-cards {
+	display: flex;
+	flex-direction: row;
+	gap: 8px;
+}
+.quota-card {
+	flex: 1;
+	min-width: 0;
+	gap: 8px;
+	min-height: 65px;
+}
+.quota-label {
+	font-size: 11px;
+}
+.purchase-row {
+	font-size: 12px;
+	padding: 5px 0;
+}
+.member-cta {
+	border-radius: 11px;
+}
+.m-button.full[disabled] {
+	background: #bfc4c6;
+	border-color: #bfc4c6;
+	color: #fff;
+	opacity: 1;
 }
 </style>

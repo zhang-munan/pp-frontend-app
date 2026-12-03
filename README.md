@@ -28,6 +28,15 @@ pnpm install --frozen-lockfile --prod=false
 
 “当前样式隔离策略：1.0，推荐升级为 2.0”是兼容性提示，不会阻止编译。当前组件依赖公共样式，迁移前需验证组件样式和透传样式，不应仅为消除提示切换策略。
 
+### 手机端插图和图标云存储
+
+手机端插图和 `static/maoyu/icons` 下的 `MIcon` 图标由 `utils/assets.ts` 统一解析。`VITE_APP_OSS_ON=on` 时使用配置的 OSS 域名和版本目录，设为 `off` 时读取本地 `static/maoyu`。`static/tabbar` 下的图标始终随包加载，不进入 OSS 上传目录。
+
+1. 运行 `node scripts/mobile-illustrations.mjs stage`，待上传文件会生成在项目内的 `unpackage/oss-upload/<版本号>/`。素材相同时重复运行会输出到同一个目录。
+2. 将该目录**里面的文件和子目录**上传到 `bnsck-static` 桶中 `stage` 输出的 `suggestedPrefix`。例如首页插图和返回图标的对象键分别为 `<suggestedPrefix>/ui-audit/guest-hero.webp` 和 `<suggestedPrefix>/icons/back-green.svg`。
+3. 确认对象可以通过 HTTPS 匿名读取。H5 画布导出需要 OSS 允许 H5 站点跨域读取图片，小程序下载需要配置对应的下载域名。
+4. 运行 `node scripts/mobile-illustrations.mjs verify "https://bnsck-static.oss-cn-hangzhou.aliyuncs.com/<suggestedPrefix>"` 校验上传结果，将 `.env` 中的 `VITE_APP_OSS_PATH` 更新为该版本前缀，再发行 H5 和小程序。
+
 ### 项目概述
 
 Cool Unix 是一个高效的项目脚手架。它内置了 UI 组件库、Service 请求、TailwindCSS 插件、多语言一键翻译等多种实用功能，极大提升了开发者的开发效率与体验。

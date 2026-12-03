@@ -1,90 +1,197 @@
 <template>
-	<MPage :title="step === 0 ? '年度报告' : step === 1 ? '这一年的小事' : '分享预览'" back>
+	<MPage
+		:title="step === 0 ? '年度报告' : step === 1 ? '这一年的小事' : '分享预览'"
+		back
+		:back-action="backStep"
+		layout="mine-design-page"
+	>
 		<view v-if="error" class="m-error" @tap="load">{{ error }} · 点击重试</view>
 		<view v-else-if="!report" class="m-note">正在整理这一年的回忆…</view>
-		<template v-else-if="step === 0"
-			><view class="m-choices years"
-				><button v-for="y in years" :key="y" class="m-choice m-plain" :class="{ selected: y === year }" @tap="switchYear(y)">
+		<template v-else-if="step === 0">
+			<view class="m-choices years">
+				<button
+					v-for="y in years"
+					:key="y"
+					class="m-choice m-plain"
+					:class="{ selected: y === year }"
+					@tap="switchYear(y)"
+				>
 					{{ y }}
-				</button></view
-			><view class="year">{{ report.year }}</view
-			><view class="headline">好好陪伴的一年</view
-			><view class="m-sub companions">{{ report.companions }}</view
-			><view class="range">统计至 {{ rangeEnd }}</view
-			><view class="collage"
-				><view v-if="report.covers[0]" class="polaroid main"
-					><image :src="coverImage(report.covers[0])" mode="aspectFill" /><text>{{ report.covers[0].name }}</text></view
-				><view class="side"
-					><view v-for="c in report.covers.slice(1, 3)" :key="c.kind + c.id" class="polaroid"
-						><image :src="coverImage(c)" mode="aspectFill" /><text>{{ c.name }}</text></view
+				</button>
+			</view>
+			<view class="year"
+				>{{ viewReport.year }}<MIcon name="sun" color="amber" :size="27"
+			/></view>
+			<view class="headline">好好陪伴的一年</view>
+			<view class="m-sub companions">{{ viewReport.companions }}</view>
+			<view class="range"
+				><text>统计至 {{ rangeEnd }}</text></view
+			>
+			<view v-if="viewReport.covers.length" class="collage">
+				<view class="polaroid main"
+					><image
+						:src="coverImage(viewReport.covers[0])"
+						mode="aspectFill"
+						@error="failCover(viewReport.covers[0])"
+					/><text>{{ viewReport.covers[0].name }}</text></view
+				>
+				<view v-if="viewReport.covers.length > 1" class="side">
+					<view
+						v-for="c in viewReport.covers.slice(1, 3)"
+						:key="c.kind + c.id"
+						class="polaroid"
+						><image
+							:src="coverImage(c)"
+							mode="aspectFill"
+							@error="failCover(c)"
+						/><text>{{ c.name }}</text></view
+					>
+				</view>
+			</view>
+			<view v-else class="m-card m-empty">这一年还没有伙伴档案</view>
+			<view class="stats">
+				<view v-for="s in basicStats" :key="s.name" class="stat"
+					><MIcon :name="s.icon" :size="23" /><view class="m-sub">{{ s.name }}</view
+					><view
+						><text class="stat-num">{{ s.value }}</text
+						><text class="stat-unit">{{ s.unit }}</text></view
 					></view
-				></view
-			><view class="stats"
-				><view v-for="s in basicStats" :key="s.name" class="stat"
-					><MIcon :name="s.icon" :size="24" /><text class="m-sub">{{ s.name }}</text
-					><view><text class="stat-num">{{ s.value }}</text><text class="m-sub"> {{ s.unit }}</text></view></view
-				></view
-			><button class="m-button full" @tap="step = 1">开启年度回忆 →</button></template
-		>
-		<template v-else-if="step === 1"
-			><view class="m-sub">{{ report.year }}年度回忆</view
-			><view class="stats"
-				><view v-for="s in basicStats" :key="s.name" class="stat"
-					><MIcon :name="s.icon" :size="24" /><view><text class="stat-num">{{ s.value }}</text><text class="m-sub"> {{ s.unit }}</text></view
-					><text class="m-sub">{{ s.name }}</text></view
-				></view
-			><template v-if="report.full"
-				><view class="stats four"
-					><view v-for="s in fullStats" :key="s.name" class="stat small"
-						><text class="stat-num">{{ s.value }}</text><text class="m-sub">{{ s.name }}</text></view
-					></view
-				><view v-for="w in report.weights" :key="w.petId" class="m-card"
-					><view class="m-name">{{ w.name }}的体重变化</view
-					><view class="m-row weight"
-						><text class="weight-num">{{ w.from }} → {{ w.to }}</text><text class="m-sub">kg</text
-						><view class="spark"
-							><view v-for="(p, i) in w.points.slice(-8)" :key="i" class="bar" :style="{ height: barHeight(w, p.value) }"
-						/></view></view
-				></view
-				><view class="m-card"
-					><view class="m-name">每月照顾次数</view
-					><view class="months"
-						><view v-for="(n, i) in report.months" :key="i" class="month"
-							><view class="month-bar" :style="{ height: monthHeight(n) }" /><text>{{ i + 1 }}</text></view
+				>
+			</view>
+			<button class="m-button full" @tap="step = 1">开启年度回忆 →</button>
+		</template>
+		<template v-else-if="step === 1">
+			<view class="m-sub">{{ viewReport.year }} 年度回忆 · 统计至 {{ rangeEnd }}</view>
+			<view class="stats">
+				<view v-for="s in basicStats" :key="s.name" class="stat"
+					><MIcon :name="s.icon" :size="25" /><view
+						><text class="stat-num">{{ s.value }}</text
+						><text class="stat-unit">{{ s.unit }}</text></view
+					><view class="m-sub">{{ s.name }}</view></view
+				>
+			</view>
+			<view v-for="w in viewReport.weights || []" :key="w.petId" class="m-card">
+				<view class="m-name">{{ w.name }}的体重变化</view>
+				<view class="m-row weight">
+					<text class="weight-num"
+						>{{ w.from }} → {{ w.to }} <text class="stat-unit">kg</text></text
+					>
+					<view class="spark" aria-label="体重变化趋势">
+						<view
+							v-for="(p, i) in weightDots(w.points)"
+							:key="i"
+							class="spark-dot"
+							:style="p.dot"
+							><view v-if="p.line" class="spark-line" :style="p.line"
+						/></view>
+					</view>
+				</view>
+			</view>
+			<view v-if="viewReport.covers.length" class="report-pairs">
+				<view
+					v-for="c in viewReport.covers.slice(0, 2)"
+					:key="c.kind + c.id"
+					class="report-pair"
+					><image :src="coverImage(c)" mode="aspectFill" @error="failCover(c)" /><text>{{
+						c.name
+					}}</text></view
+				>
+			</view>
+			<view v-if="viewReport.full" class="m-card extra-report">
+				<button class="m-plain m-between extra-button" @tap="showMore = !showMore">
+					<text class="m-name">查看更多年度数据</text
+					><MIcon :name="showMore ? 'back' : 'chevron'" color="muted" :size="14" />
+				</button>
+				<template v-if="showMore">
+					<view class="stats four"
+						><view v-for="s in fullStats" :key="s.name" class="stat small"
+							><text class="stat-num">{{ s.value }}</text
+							><text class="m-sub">{{ s.name }}</text></view
 						></view
-					><view v-if="report.busiestMonth" class="m-sub">{{ report.busiestMonth }} 月是最用心的一个月</view></view
-				><view v-if="report.photos?.length" class="photos"
-					><image v-for="p in report.photos.slice(0, 6)" :key="p.url" :src="p.url" mode="aspectFill" @tap="previewPhotos(p.url)"
-				/></view
-				><view v-if="report.badges?.length" class="m-card"
-					><view class="m-between"
-						><text class="m-name">我的徽章</text
-						><button class="m-plain m-link" @tap="open('badges')">皮肤与徽章 ›</button></view
-					><view class="m-row badge-row"
-						><view v-for="b in report.badges" :key="b.key" class="badge" :class="{ earned: b.earned }"
-							><MIcon :name="b.earned ? 'crown' : 'leaf'" :color="b.earned ? 'amber' : 'muted'" :size="22" /><text>{{ b.name }}</text></view
+					>
+					<view class="m-name">每月照顾次数</view>
+					<view class="months"
+						><view v-for="(n, i) in viewReport.months" :key="i" class="month"
+							><view class="month-bar" :style="{ height: monthHeight(n) }" /><text>{{
+								i + 1
+							}}</text></view
 						></view
-					></view
-				></template
-			><view v-else class="m-card locked"
-				><MIcon name="crown" color="amber" :size="32" /><view class="m-name">完整版年度报告为 Plus 专属</view
-				><view class="m-sub">体重变化、每月照顾分布、年度照片墙与专属徽章，开通 Plus 后即可查看</view
-				><button class="m-button full" @tap="open('membership')">了解 Plus</button></view
-			><view class="m-sub slogan">每一个小伙伴，都被好好照顾着。</view
-			><button class="m-button full" @tap="toPoster">{{ report.full ? "生成分享海报" : "开通 Plus 生成海报" }}</button></template
-		>
-		<template v-else
-			><view class="poster-wrap"
-				><image v-if="posterPath" class="poster" :src="posterPath" mode="widthFix" /><view v-else class="m-note"
-					>{{ drawing ? "正在绘制海报…" : "海报绘制失败，请重试" }}</view
-				></view
-			><view class="m-row actions"
-				><button class="m-button m-grow" :disabled="!posterPath" @tap="savePoster">保存海报</button
-				><!-- #ifdef MP-WEIXIN --><button class="m-button outline m-grow" open-type="share">分享给朋友</button
-				><!-- #endif --></view
-			></template
-		>
-		<canvas id="poster" type="2d" class="offscreen" :style="{ width: W + 'px', height: H + 'px' }" />
+					>
+					<view v-if="viewReport.busiestMonth" class="m-sub"
+						>{{ viewReport.busiestMonth }} 月是最用心的一个月</view
+					>
+					<view v-if="viewReport.photos?.length" class="photos"
+						><image
+							v-for="p in (viewReport.photos || []).slice(0, 6)"
+							:key="p.url"
+							:src="p.url"
+							mode="aspectFill"
+							@tap="previewPhotos(p.url)"
+					/></view>
+					<button
+						v-if="viewReport.badges?.length"
+						class="m-plain m-link"
+						@tap="open('badges')"
+					>
+						查看我的徽章 ›
+					</button>
+				</template>
+			</view>
+			<button v-else class="m-card m-plain m-menu-row" @tap="open('membership')">
+				<MIcon name="crown" color="amber" :size="19" /><text>查看 Plus 年度报告权益</text
+				><MIcon name="chevron" color="muted" :size="14" />
+			</button>
+			<view class="m-sub slogan">每一个小伙伴，都被好好照顾着。</view>
+			<view class="m-row report-dots"><view /><view class="active" /><view /></view>
+			<button class="m-button full" @tap="toPoster('basic')">下一页</button>
+		</template>
+		<template v-else>
+			<view class="poster-wrap">
+				<image v-if="posterPath" class="poster" :src="posterPath" mode="widthFix" />
+				<view v-else class="m-note"
+					>{{ drawing ? "正在绘制海报…" : "海报绘制失败，请重试"
+					}}<button v-if="!drawing" class="m-plain m-link" @tap="toPoster(posterStyle)">
+						重新生成
+					</button></view
+				>
+			</view>
+			<view class="m-row poster-variants">
+				<button
+					class="m-plain poster-variant"
+					:class="{ active: posterStyle === 'basic' }"
+					:disabled="drawing"
+					@tap="toPoster('basic')"
+				>
+					基础版
+				</button>
+				<button
+					class="m-plain poster-variant"
+					:class="{ active: posterStyle === 'plus' }"
+					:disabled="drawing"
+					@tap="toPoster('plus')"
+				>
+					Plus 美化
+				</button>
+			</view>
+			<view class="m-row actions">
+				<button class="m-button m-grow" :disabled="!posterPath" @tap="savePoster">
+					<MIcon name="file" color="white" :size="18" />保存海报
+				</button>
+				<!-- #ifdef MP-WEIXIN -->
+				<button class="m-button outline m-grow" :disabled="!posterPath" open-type="share">
+					分享给朋友
+				</button>
+				<!-- #endif -->
+			</view>
+		</template>
+		<!-- #ifndef H5 -->
+		<canvas
+			id="poster"
+			type="2d"
+			class="offscreen"
+			:style="{ width: W + 'px', height: H + 'px' }"
+		/>
+		<!-- #endif -->
 	</MPage>
 </template>
 <script setup lang="ts">
@@ -103,7 +210,21 @@ const year = ref(thisYear),
 	error = ref(""),
 	step = ref(0),
 	posterPath = ref(""),
+	posterStyle = ref<"basic" | "plus">("basic"),
+	showMore = ref(false),
 	drawing = ref(false);
+// Only used inside the template branches rendered after the report has loaded.
+const viewReport = computed(() => report.value!);
+const failedCovers = ref<Record<string, boolean>>({});
+function failCover(c: AnnualReport["covers"][number]) {
+	failedCovers.value[c.kind + c.id] = true;
+}
+function backStep() {
+	if (step.value === 0) return false;
+	step.value--;
+	return true;
+}
+onBackPress(backStep);
 const rangeEnd = computed(() => {
 	const d = report.value?.range.end || "";
 	return d ? `${Number(d.slice(5, 7))}月${Number(d.slice(8, 10))}日` : "";
@@ -126,13 +247,27 @@ const fullStats = computed(() => {
 	];
 });
 function coverImage(c: AnnualReport["covers"][number]) {
-	return photo(c, c.kind === "pet" ? "pet" : "plant");
+	return photo(failedCovers.value[c.kind + c.id] ? {} : c, c.kind === "pet" ? "pet" : "plant");
 }
-function barHeight(w: { points: { value: number }[] }, v: number) {
-	const vs = w.points.map((p) => p.value),
-		min = Math.min(...vs),
-		max = Math.max(...vs);
-	return (max === min ? 50 : 20 + ((v - min) / (max - min)) * 80) + "%";
+function weightDots(points: { value: number }[]) {
+	const values = points.slice(-8).map((p) => Number(p.value));
+	const min = Math.min(...values);
+	const max = Math.max(...values);
+	const y = values.map((v) => (max === min ? 20 : 34 - ((v - min) / (max - min)) * 28));
+	const gap = 116 / Math.max(1, values.length - 1);
+	return y.map((height, i) => {
+		const rise = y[i + 1] - height;
+		return {
+			dot: { left: 5 + i * gap + "px", top: height + "px" },
+			line:
+				i + 1 < y.length
+					? {
+							width: Math.hypot(gap, rise) + "px",
+							transform: "rotate(" + Math.atan2(rise, gap) + "rad)"
+						}
+					: null
+		};
+	});
 }
 function monthHeight(n: number) {
 	const max = Math.max(1, ...(report.value?.months || [0]));
@@ -159,16 +294,33 @@ function toPromise<T>(fn: (opts: any) => void, opts: any): Promise<T> {
 	return new Promise((resolve, reject) => fn({ ...opts, success: resolve, fail: reject }));
 }
 function queryCanvas(): Promise<any> {
+	// #ifdef H5
+	return Promise.resolve(document.createElement("canvas"));
+	// #endif
+	// #ifndef H5
 	return new Promise((resolve, reject) => {
 		uni.createSelectorQuery()
 			.select("#poster")
 			.fields({ node: true, size: true }, () => {})
-			.exec((res: any) => (res?.[0]?.node ? resolve(res[0].node) : reject(new Error("画布未就绪"))));
+			.exec((res: any) =>
+				res?.[0]?.node ? resolve(res[0].node) : reject(new Error("画布未就绪"))
+			);
 	});
+	// #endif
 }
 async function loadImage(canvas: any, src?: string): Promise<any> {
 	if (!src) return null;
 	try {
+		// #ifdef H5
+		return await new Promise((resolve) => {
+			const img = new Image();
+			img.crossOrigin = "anonymous";
+			img.onload = () => resolve(img);
+			img.onerror = () => resolve(null);
+			img.src = src.startsWith("/static/") ? import.meta.env.BASE_URL + src.slice(1) : src;
+		});
+		// #endif
+		// #ifndef H5
 		const info = await toPromise<{ path: string }>(uni.getImageInfo, { src });
 		return await new Promise((resolve) => {
 			const img = canvas.createImage();
@@ -176,6 +328,7 @@ async function loadImage(canvas: any, src?: string): Promise<any> {
 			img.onerror = () => resolve(null);
 			img.src = info.path;
 		});
+		// #endif
 	} catch (e) {
 		return null;
 	}
@@ -204,7 +357,7 @@ async function drawPoster() {
 	canvas.height = H * dpr;
 	const ctx = canvas.getContext("2d");
 	ctx.scale(dpr, dpr);
-	ctx.fillStyle = "#fbf8f3";
+	ctx.fillStyle = posterStyle.value === "plus" ? "#edf6ef" : "#fbf8f3";
 	ctx.fillRect(0, 0, W, H);
 	ctx.fillStyle = "#1f2a24";
 	ctx.font = "bold 26px sans-serif";
@@ -212,10 +365,21 @@ async function drawPoster() {
 	ctx.fillStyle = "#5b635e";
 	ctx.font = "15px sans-serif";
 	ctx.fillText(`${r.companionDays}天的温柔陪伴`, 20, 74);
-	const imgs = await Promise.all(r.covers.slice(0, 3).map((c) => loadImage(canvas, coverImage(c))));
-	cover(ctx, imgs[0], 20, 92, 180, 300);
-	cover(ctx, imgs[1] || imgs[0], 206, 92, 119, 147);
-	cover(ctx, imgs[2] || imgs[1] || imgs[0], 206, 245, 119, 147);
+	const imgs = await Promise.all(
+		r.covers.slice(0, 3).map(async (c) => {
+			const img = await loadImage(canvas, coverImage(c));
+			return img || (await loadImage(canvas, photo({}, c.kind === "pet" ? "pet" : "plant")));
+		})
+	);
+	if (imgs.length < 2) cover(ctx, imgs[0], 20, 92, 305, 300);
+	else {
+		cover(ctx, imgs[0], 20, 92, 180, 300);
+		if (imgs.length === 2) cover(ctx, imgs[1], 206, 92, 119, 300);
+		else {
+			cover(ctx, imgs[1], 206, 92, 119, 147);
+			cover(ctx, imgs[2], 206, 245, 119, 147);
+		}
+	}
 	const stats = basicStats.value;
 	ctx.textAlign = "center";
 	stats.forEach((s, i) => {
@@ -239,17 +403,28 @@ async function drawPoster() {
 	ctx.fillStyle = "#5b635e";
 	ctx.font = "13px sans-serif";
 	ctx.fillText(r.companions.replace(/^和|一起走过。$/g, "").replace(/、/g, " · "), 20, 514);
-	if (r.busiestMonth) ctx.fillText(`${r.busiestMonth} 月是最用心的一个月`, 20, 538);
+	if (posterStyle.value === "plus" && r.busiestMonth)
+		ctx.fillText(`${r.busiestMonth} 月是最用心的一个月`, 20, 538);
 	ctx.fillStyle = "#88918a";
 	ctx.font = "11px sans-serif";
 	ctx.textAlign = "center";
 	ctx.fillText("毛与叶 · 让每一份陪伴，都被好好照顾", W / 2, H - 20);
 	ctx.textAlign = "left";
-	const out = await toPromise<{ tempFilePath: string }>(uni.canvasToTempFilePath, { canvas, fileType: "png" });
+	// #ifdef H5
+	return canvas.toDataURL("image/png");
+	// #endif
+	// #ifndef H5
+	const out = await toPromise<{ tempFilePath: string }>(uni.canvasToTempFilePath, {
+		canvas,
+		fileType: "png"
+	});
 	return out.tempFilePath;
+	// #endif
 }
-async function toPoster() {
-	if (!report.value?.full) return open("membership");
+async function toPoster(style: "basic" | "plus") {
+	if (!report.value || drawing.value) return;
+	if (style === "plus" && !report.value.full) return open("membership");
+	posterStyle.value = style;
 	step.value = 2;
 	drawing.value = true;
 	posterPath.value = "";
@@ -263,6 +438,14 @@ async function toPoster() {
 }
 async function savePoster() {
 	if (!posterPath.value) return;
+	// #ifdef H5
+	const link = document.createElement("a");
+	link.href = posterPath.value;
+	link.download = "毛与叶-" + year.value + "-年度报告.png";
+	link.click();
+	return;
+	// #endif
+	// #ifndef H5
 	try {
 		await toPromise(uni.saveImageToPhotosAlbum, { filePath: posterPath.value });
 		uni.showToast({ title: "已保存到相册" });
@@ -276,12 +459,15 @@ async function savePoster() {
 			});
 		}
 	}
+	// #endif
 }
+// #ifdef MP-WEIXIN
 onShareAppMessage(() => ({
 	title: `我的 ${report.value?.year || thisYear} 年度陪伴报告：${report.value?.companionDays || 0} 天的温柔陪伴`,
 	path: "/pages/index",
 	imageUrl: posterPath.value || ""
 }));
+// #endif
 onLoad((o) => {
 	const y = Number(o?.year);
 	if (years.includes(y)) year.value = y;
@@ -310,13 +496,14 @@ onShow(() => {
 	font-size: 15px;
 }
 .range {
-	display: inline-block;
 	font-size: 11px;
 	color: #9a7a4a;
+	margin: 10px 0 14px;
+}
+.range text {
 	background: #f6ecda;
 	border-radius: 6px;
 	padding: 3px 8px;
-	margin: 10px 0 14px;
 }
 .collage {
 	display: flex;
@@ -489,5 +676,153 @@ onShow(() => {
 	position: fixed;
 	left: -9999px;
 	top: 0;
+}
+.years {
+	justify-content: flex-end;
+	margin: -3px 0 17px;
+}
+.years .m-choice {
+	min-height: 28px;
+	padding: 4px 10px;
+	border-radius: 15px;
+	font-size: 11px;
+}
+.year {
+	display: flex;
+	flex-direction: row;
+	align-items: flex-start;
+	gap: 4px;
+	font-size: 47px;
+}
+.collage {
+	padding: 0 5px;
+	margin: 8px 0 13px;
+}
+.polaroid.main {
+	flex: 1.4;
+	min-width: 0;
+	transform: rotate(-4deg);
+}
+.polaroid.main image {
+	height: 253px;
+}
+.side {
+	min-width: 0;
+}
+.side .polaroid {
+	transform: rotate(3deg);
+}
+.side .polaroid image {
+	height: 106px;
+}
+.stat {
+	min-height: 106px;
+	border-radius: 12px;
+}
+.stat.small {
+	min-height: 61px;
+	background: #f1f7f3;
+}
+.stat:nth-child(2) .stat-num {
+	color: #e5a020;
+}
+.stat-unit {
+	display: inline;
+	color: #7a8481;
+	font-size: 11px;
+	margin-left: 2px;
+}
+.weight {
+	align-items: center;
+}
+.spark {
+	width: 132px;
+	flex: 0 0 132px;
+	height: 41px;
+	position: relative;
+	margin-left: auto;
+	background: #eef7f0;
+	border-radius: 6px;
+}
+.spark-dot {
+	position: absolute;
+	width: 4px;
+	height: 4px;
+	background: #49a67e;
+	border-radius: 50%;
+}
+.spark-line {
+	position: absolute;
+	top: 1px;
+	left: 1px;
+	height: 1px;
+	background: #49a67e;
+	transform-origin: left center;
+}
+.report-pairs {
+	display: flex;
+	flex-direction: row;
+	gap: 8px;
+	margin-bottom: 10px;
+}
+.report-pair {
+	flex: 1;
+	min-width: 0;
+	border-radius: 9px;
+	overflow: hidden;
+	text-align: center;
+	background: #fff;
+	padding-bottom: 6px;
+	font-size: 12px;
+	color: #455443;
+}
+.report-pair image {
+	width: 100%;
+	height: 151px;
+	display: block;
+	margin-bottom: 3px;
+}
+.extra-button {
+	width: 100%;
+	min-height: 29px;
+	justify-content: space-between;
+}
+.report-dots {
+	justify-content: center;
+	gap: 6px;
+	margin-bottom: 9px;
+}
+.report-dots view {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #dce8df;
+}
+.report-dots .active {
+	background: #4ba67d;
+}
+.poster {
+	border-radius: 11px;
+}
+.poster-variants {
+	align-self: center;
+	margin: 13px 0 0;
+	gap: 0;
+	border: 1px solid #e6e8e5;
+	border-radius: 20px;
+	overflow: hidden;
+}
+.poster-variant {
+	font-size: 12px;
+	min-height: 30px;
+	padding: 0 23px;
+}
+.poster-variant.active {
+	background: #50a780;
+	color: #fff;
+	border-radius: 20px;
+}
+.actions .m-button {
+	border-radius: 11px;
 }
 </style>

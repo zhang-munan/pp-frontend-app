@@ -1,162 +1,319 @@
 <template>
-	<MPage :title="searchMode ? '搜索植物' : editing ? '编辑植物档案' : '完善植物档案'" back>
-		<template v-if="searchMode"
-			><view class="m-card"
-				><view class="m-row"
-					><MIcon name="search" /><input
-						class="m-grow"
-						placeholder="搜索植物名称"
-						v-model="keyword"
-						@input="search" /></view></view
-			><view class="m-sub">搜索品种，或手动填写后建档</view
-			><button
-				v-for="p in results"
-				:key="p.id"
-				class="m-card result m-plain"
-				@tap="selectSpecies(p)"
-			>
-				<MIcon name="leaf" /><view class="m-grow"
-					><view class="m-name">{{ p.name }}</view
-					><view class="m-sub">{{
-						p.alias || "参考浇水周期 " + p.waterCycleDays + " 天"
-					}}</view></view
-				><MIcon name="chevron" color="muted" /></button
-			><view v-if="searchError" class="m-error-text">{{ searchError }}</view
-			><button class="m-button full outline" @tap="searchMode = false">
-				手动填写植物档案
-			</button></template
-		>
-		<template v-else
-			><view class="m-card identity"
-				><button class="plant-photo m-plain" aria-label="选择植物照片" @tap="choosePhoto">
+	<MPage
+		:title="searchMode ? '搜索添加' : editing ? '编辑植物档案' : '完善植物档案'"
+		back
+		layout="plant-form-page"
+	>
+		<view v-if="plantId > 0 && !editing" class="m-note">{{
+			loaded ? "找不到这个植物档案，请返回列表重试" : "正在加载档案…"
+		}}</view>
+		<template v-else-if="searchMode">
+			<view class="m-row species-query">
+				<MIcon name="search" color="muted" :size="20" />
+				<input
+					class="m-grow"
+					placeholder="搜索植物名称"
+					v-model="keyword"
+					@input="search"
+				/>
+				<button
+					v-if="keyword"
+					class="m-plain clear-species"
+					aria-label="清空搜索"
+					@tap="searchFor('')"
+				>
+					×
+				</button>
+			</view>
+			<view class="m-heading search-heading">{{
+				keyword.trim() ? "搜索结果" : "推荐品种"
+			}}</view>
+			<view v-if="searching" class="m-note">正在搜索…</view>
+			<view v-else-if="searchError" class="m-note">{{ searchError }}</view>
+			<template v-else>
+				<button
+					v-for="p in results"
+					:key="p.id"
+					class="m-card result m-plain"
+					@tap="selectSpecies(p)"
+				>
 					<image
-						:src="localPhoto || form.avatar || asset('monstera.jpg')"
+						v-if="speciesImage(p.name)"
+						class="result-photo"
+						:src="speciesImage(p.name)"
 						mode="aspectFill"
+					/>
+					<view v-else class="result-photo result-leaf"
+						><MIcon name="leaf" :size="34"
+					/></view>
+					<view class="m-grow">
+						<view class="m-name">{{ p.name }}</view>
+						<view class="m-sub">{{
+							p.alias || "参考浇水周期 " + p.waterCycleDays + " 天"
+						}}</view>
+					</view>
+					<MIcon name="chevron" color="muted" :size="15" />
+				</button>
+			</template>
+			<view class="m-heading search-heading">热门品种</view>
+			<view class="m-choices popular-species">
+				<button
+					v-for="name in ['绿萝', '多肉', '吊兰', '发财树']"
+					:key="name"
+					class="m-plain"
+					@tap="searchFor(name)"
+				>
+					{{ name }}
+				</button>
+			</view>
+			<button class="m-button full outline" @tap="fillManually">
+				<MIcon name="plus" :size="18" />找不到？手动添加
+			</button>
+		</template>
+		<template v-else>
+			<view v-if="photoEntry && localPhoto" class="m-card photo-recognition">
+				<view class="m-sub">{{
+					identifyError || "可以识别这张照片，也可以直接填写品种。"
+				}}</view>
+				<button
+					class="m-button small"
+					:disabled="identifying || saving"
+					@tap="identifyPlant"
+				>
+					<MIcon name="camera" color="white" :size="17" />{{
+						identifying ? "正在识别…" : "识别这张照片"
+					}}
+				</button>
+			</view>
+			<view class="m-card identity">
+				<button class="plant-photo m-plain" aria-label="选择植物照片" @tap="choosePhoto">
+					<image
+						:src="
+							!photoFailed && (localPhoto || form.avatar)
+								? localPhoto || form.avatar
+								: profileAsset('form-photo')
+						"
+						mode="aspectFill"
+						@error="photoFailed = true"
 					/><view class="camera-badge"
-						><MIcon name="camera" color="white"
-					/></view></button
-				><view class="m-grow"
-					><view class="m-field"
-						><text class="m-label">昵称 *</text
+						><MIcon name="camera" color="white" :size="18"
+					/></view>
+				</button>
+				<view class="identity-fields">
+					<view class="identity-field"
+						><text class="field-label">昵称</text
 						><input
-							class="m-input"
+							class="m-input identity-input"
+							aria-label="植物昵称"
 							placeholder="例如：大白"
 							maxlength="50"
-							v-model="form.name" /></view
-					><view class="m-field"
-						><text class="m-label">品种</text
-						><input
-							class="m-input"
-							placeholder="例如：龟背竹"
-							v-model="form.speciesName" /></view
-					><view
-						><text class="m-label">到家日</text
+							v-model="form.name"
+					/></view>
+					<view class="identity-field"
+						><text class="field-label">品种</text
+						><view class="input-with-action"
+							><input
+								class="m-input identity-input species-input"
+								aria-label="植物品种"
+								placeholder="例如：龟背竹"
+								v-model="form.speciesName" /><button
+								class="m-plain species-search"
+								aria-label="搜索植物品种"
+								@tap="openSpeciesSearch"
+							>
+								<view class="form-chevron" /></button></view
+					></view>
+					<view class="identity-field"
+						><text class="field-label">到家日</text
 						><picker
 							mode="date"
 							:end="dateKey()"
 							:value="form.arriveDate || dateKey()"
 							@change="form.arriveDate = $event.detail.value"
-							><view class="m-input">{{
-								form.arriveDate || "选择日期"
-							}}</view></picker
-						></view
-					></view
+							><view class="m-input date-input"
+								><text>{{ form.arriveDate || "选择日期" }}</text
+								><view class="form-chevron" /></view></picker
+					></view>
+				</view>
+			</view>
+			<view class="m-card location-card"
+				><text class="form-heading">摆放位置</text
+				><scroll-view
+					scroll-x
+					:show-scrollbar="false"
+					class="location-scroll"
+					:scroll-into-view="initialLocation"
+					><view class="location-options"
+						><button
+							v-for="i in locationOrder"
+							:key="i"
+							:id="'plant-location-' + i"
+							class="m-plain location-option"
+							:class="{ selected: form.location === i }"
+							@tap="form.location = i"
+						>
+							<image
+								v-if="i === 0 || i === 2 || i === 4"
+								class="location-icon"
+								:src="
+									asset(
+										'plant-profile/' +
+											(i === 0 ? 'home' : i === 2 ? 'bed' : 'briefcase') +
+											(form.location === i ? '-white.svg' : '-muted.svg')
+									)
+								"
+							/><MIcon
+								v-else
+								:name="i === 1 || i === 6 ? 'sun' : i === 7 ? 'leaf' : 'home'"
+								:color="form.location === i ? 'white' : 'muted'"
+								:size="20"
+							/><text>{{ LOCATION_NAMES[i] }}</text>
+						</button></view
+					></scroll-view
 				></view
 			>
-			<view class="m-card"
-				><text class="m-label">摆放位置</text
-				><view class="m-choices"
+			<view class="m-card reminder-card"
+				><view class="m-between"
+					><text class="form-heading">养护提醒</text
 					><button
-						v-for="(name, i) in LOCATION_NAMES"
-						:key="name"
-						class="m-choice"
-						:class="{ selected: form.location === i }"
-						@tap="form.location = i"
+						class="m-plain more-settings"
+						:aria-expanded="showAdvanced"
+						@tap="showAdvanced = !showAdvanced"
 					>
-						{{ name }}
-					</button></view
-				></view
-			>
-			<view class="m-card"
-				><text class="m-label">浇水提醒</text
+						{{ showAdvanced ? "收起设置" : "更多设置"
+						}}<view
+							class="form-chevron settings-chevron"
+							:class="{ expanded: showAdvanced }"
+						/></button></view
 				><view class="cycle-control"
-					><MIcon name="water" :size="30" /><text>每</text
-					><input type="number" class="cycle-input" v-model="cycleInput" /><text
-						>天提醒一次</text
-					></view
-				><view class="m-between season"
-					><view class="m-grow"
-						><view class="m-name">按季节自动调整</view
-						><view class="m-sub">夏季缩短、冬季延长浇水间隔</view></view
+					><MIcon name="water" :size="31" /><view class="cycle-copy"
+						><view class="cycle-line"
+							><text>参考周期</text
+							><input
+								type="number"
+								aria-label="浇水参考周期（天）"
+								class="cycle-input"
+								:style="{ width: Math.max(19, cycleInput.length * 13) + 'px' }"
+								v-model="cycleInput"
+							/><text>天</text></view
+						><text class="cycle-subtitle">根据季节调整</text></view
 					><switch
+						class="season-switch"
+						aria-label="根据季节自动调整浇水周期"
 						:checked="autoSeason"
-						color="#48aa7b"
-						@change="autoSeason = $event.detail.value"
-				/></view
-				><view class="m-sub">参考周期可自行调整，请结合土壤干湿决定是否浇水。</view></view
-			>
-			<view class="m-card"
-				><text class="m-label">施肥提醒</text
+						color="#51ae88"
+						@change="autoSeason = $event.detail.value" /></view
+			></view>
+			<view v-if="showAdvanced" class="m-card advanced-card"
+				><text class="form-heading">施肥提醒</text
 				><view class="cycle-control fertilize"
-					><MIcon name="leaf" color="amber" :size="30" /><text>每</text
+					><MIcon name="leaf" color="amber" :size="25" /><text>每</text
 					><input
 						type="number"
+						aria-label="施肥周期（天）"
 						class="cycle-input"
 						placeholder="—"
-						v-model="fertilizeInput" /><text>天施肥一次</text></view
-				><view class="m-sub">填 0 表示不提醒施肥；留空时按品种参考值设置。</view></view
+						v-model="fertilizeInput"
+					/><text>天施肥一次</text></view
+				><view class="form-help"
+					>填 0
+					表示不提醒施肥；留空时按品种参考值设置。浇水周期可直接修改，请结合土壤干湿决定是否浇水。</view
+				><template v-if="editing"
+					><text class="form-heading status-heading">养护状态</text
+					><view class="m-choices"
+						><button
+							v-for="(name, i) in PLANT_STATUS_NAMES"
+							:key="name"
+							class="m-choice"
+							:class="{ selected: status === i }"
+							@tap="changeStatus(i)"
+						>
+							{{ name }}
+						</button></view
+					><view class="form-help">已枯萎或已送人的植物保留记录，不再提醒。</view
+					><button class="m-button full outline danger" :disabled="saving" @tap="remove">
+						删除档案
+					</button></template
+				></view
 			>
-			<view v-if="editing" class="m-card"
-				><text class="m-label">养护状态</text
-				><view class="m-choices"
+			<view class="m-card last-water-card"
+				><text class="form-heading">上次浇水</text>
+				<view v-if="!editing" class="last-water-options"
 					><button
-						v-for="(name, i) in PLANT_STATUS_NAMES"
-						:key="name"
-						class="m-choice"
-						:class="{ selected: status === i }"
-						@tap="changeStatus(i)"
-					>
-						{{ name }}
-					</button></view
-				><view class="m-sub">已枯萎或已送人的植物会保留记录，但不再提醒。</view></view
-			>
-			<view v-if="!editing" class="m-card"
-				><text class="m-label">上次浇水</text
-				><view class="m-choices"
-					><button
-						class="m-choice"
+						class="m-plain last-water-option"
 						:class="{ selected: form.lastWaterDate === dateKey() }"
 						@tap="form.lastWaterDate = dateKey()"
 					>
-						今天</button
+						<MIcon
+							name="calendar"
+							:color="form.lastWaterDate === dateKey() ? 'green' : 'muted'"
+							:size="20"
+						/><text>今天</text></button
 					><button
-						class="m-choice"
+						class="m-plain last-water-option"
 						:class="{ selected: !form.lastWaterDate }"
 						@tap="form.lastWaterDate = ''"
 					>
-						还没有</button
+						<image
+							class="location-icon"
+							:src="asset('plant-profile/none-muted.svg')"
+						/><text>还没有</text></button
 					><picker
+						class="water-date-picker"
 						mode="date"
 						:end="dateKey()"
 						:value="form.lastWaterDate || dateKey()"
 						@change="form.lastWaterDate = $event.detail.value"
-						><view class="m-choice">{{
-							form.lastWaterDate && form.lastWaterDate !== dateKey()
-								? form.lastWaterDate
-								: "选择日期"
-						}}</view></picker
+						><view
+							class="last-water-option"
+							:class="{
+								selected: form.lastWaterDate && form.lastWaterDate !== dateKey()
+							}"
+							><MIcon
+								name="calendar"
+								:color="
+									form.lastWaterDate && form.lastWaterDate !== dateKey()
+										? 'green'
+										: 'muted'
+								"
+								:size="20"
+							/><text>{{
+								form.lastWaterDate && form.lastWaterDate !== dateKey()
+									? form.lastWaterDate.slice(5).replace("-", "/")
+									: "选择日期"
+							}}</text></view
+						></picker
 					></view
+				>
+				<view v-else class="last-water-value"
+					><view class="water-date-value"
+						><MIcon name="calendar" :size="22" /><text>{{
+							form.lastWaterDate || "还没有浇水记录"
+						}}</text></view
+					><button
+						class="m-plain manage-records"
+						@tap="open('plant-calendar', 'plantId=' + plantId)"
+					>
+						查看记录<view class="form-chevron" /></button
+				></view>
+			</view>
+			<view v-if="message" class="m-error-text">{{ message }}</view>
+			<view class="form-footer"
+				><image
+					class="form-message"
+					:src="profileAsset('form-message')"
+					mode="aspectFit"
+				/><button
+					class="m-button full save-profile"
+					:disabled="saving || identifying"
+					@tap="save"
+				>
+					{{ saving ? "正在保存…" : editing ? "保存修改" : "保存并创建提醒" }}</button
+				><view v-if="guest" class="form-help guest-note"
+					>保存时需要登录，草稿会为你保留</view
 				></view
 			>
-			<view v-if="message" class="m-error-text">{{ message }}</view
-			><button class="m-button full" :disabled="saving" @tap="save">
-				{{ saving ? "正在保存…" : editing ? "保存修改" : "保存并创建提醒" }}</button
-			><button v-if="editing" class="m-button full outline danger" :disabled="saving" @tap="remove">
-				删除档案</button
-			><view class="m-note">{{
-				guest ? "保存时需要登录，草稿会为你保留" : "和绿植一起慢慢长大"
-			}}</view></template
-		>
+		</template>
 	</MPage>
 </template>
 <script setup lang="ts">
@@ -164,6 +321,7 @@ import { ref, watch, onUnmounted } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import { upload } from "@/.cool";
+import { askAi, type AiIdentify } from "@/api/ai";
 import {
 	addPlant,
 	updatePlant,
@@ -174,22 +332,33 @@ import {
 	PLANT_STATUS_NAMES,
 	type PlantSpecies
 } from "@/api/plant";
-import { useMaoyu, asset, dateKey, requireLogin } from "@/composables/maoyu";
+import { useMaoyu, asset, dateKey, requireLogin, open } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
 const { guest, visiblePlants, refresh } = useMaoyu(),
 	searchMode = ref(false),
 	keyword = ref(""),
 	results = ref<PlantSpecies[]>([]),
 	searchError = ref(""),
+	searching = ref(false),
 	editing = ref(false),
 	plantId = ref(0),
+	loaded = ref(false),
+	photoEntry = ref(false),
 	localPhoto = ref(""),
+	identifiedPhoto = ref(""),
+	identifying = ref(false),
+	identifyError = ref(""),
 	saving = ref(false),
 	message = ref(""),
 	cycleInput = ref("6"),
 	fertilizeInput = ref(""),
 	autoSeason = ref(true),
-	status = ref(0);
+	status = ref(0),
+	showAdvanced = ref(false),
+	photoFailed = ref(false),
+	initialLocation = ref("plant-location-0");
+const locationOrder = [0, 1, 2, 4, 3, 5, 6, 7];
+const profileAsset = (name: string) => asset("plant-profile/" + name + ".webp");
 const form = ref({
 	name: "",
 	speciesName: "",
@@ -199,35 +368,67 @@ const form = ref({
 	lastWaterDate: ""
 });
 const key = () => `maoyu_plant_draft_${plantId.value > 0 ? plantId.value : "new"}`;
+watch([localPhoto, () => form.value.avatar], () => {
+	photoFailed.value = false;
+});
+function openSpeciesSearch() {
+	keyword.value = form.value.speciesName;
+	searchMode.value = true;
+	search();
+}
 watch(
 	[form, cycleInput, fertilizeInput, autoSeason],
-	() =>
+	() => {
+		if (!loaded.value || (plantId.value > 0 && !editing.value)) return;
 		uni.setStorageSync(key(), {
 			...form.value,
 			cycle: cycleInput.value,
 			fertilize: fertilizeInput.value,
 			autoSeason: autoSeason.value
-		}),
+		});
+	},
 	{ deep: true }
 );
 let timer: any,
 	sequence = 0;
+function speciesImage(name: string) {
+	if (name === "龟背竹") return asset("ui-audit/monstera.webp");
+	if (name === "姬龟背竹") return asset("ui-audit/mini-monstera.webp");
+	if (name === "绿萝") return asset("pothos.jpg");
+	if (name === "多肉植物") return asset("succulent.jpg");
+	return "";
+}
+function searchFor(value: string) {
+	keyword.value = value;
+	search();
+}
+function fillManually() {
+	if (keyword.value.trim()) form.value.speciesName = keyword.value.trim();
+	searchMode.value = false;
+}
 function search() {
 	clearTimeout(timer);
+	searching.value = true;
+	searchError.value = "";
 	const requestId = ++sequence;
 	timer = setTimeout(async () => {
 		try {
 			const data = await searchSpecies(keyword.value.trim());
 			if (requestId === sequence) {
-				results.value = data || [];
+				results.value = keyword.value.trim() ? data || [] : (data || []).slice(0, 3);
 				searchError.value = results.value.length ? "" : "暂未找到，可以手动填写";
 			}
 		} catch (e) {
 			if (requestId === sequence) searchError.value = "搜索暂不可用，可以手动填写";
+		} finally {
+			if (requestId === sequence) searching.value = false;
 		}
 	}, 250);
 }
-onUnmounted(() => clearTimeout(timer));
+onUnmounted(() => {
+	clearTimeout(timer);
+	sequence++;
+});
 function selectSpecies(p: PlantSpecies) {
 	form.value.speciesName = p.name;
 	cycleInput.value = String(p.waterCycleDays || 6);
@@ -273,17 +474,41 @@ function remove() {
 	});
 }
 function choosePhoto() {
+	if (identifying.value || saving.value) return;
 	uni.chooseImage({
 		count: 1,
+		sourceType: ["camera", "album"],
 		sizeType: ["compressed"],
 		success: (r) => {
 			localPhoto.value = r.tempFilePaths[0];
-			uni.showToast({ title: "照片已选择，请填写植物品种", icon: "none" });
+			identifiedPhoto.value = "";
+			identifyError.value = "";
 		}
 	});
 }
+async function identifyPlant() {
+	if (!localPhoto.value || identifying.value || saving.value || !requireLogin()) return;
+	identifying.value = true;
+	identifyError.value = "";
+	try {
+		const image = identifiedPhoto.value || (await upload(localPhoto.value, { purpose: "ai" }));
+		identifiedPhoto.value = image;
+		const response = await askAi({ mode: "identify", image, question: "请识别这株植物的品种" });
+		const result = response.message.structured as AiIdentify | null;
+		if (result?.kind === "plant" || result?.kind === "unknown") {
+			open("ai-result", "id=" + response.conversationId);
+		} else {
+			identifyError.value = "这张照片暂时无法识别为植物，可以换一张或手动填写。";
+		}
+	} catch (e) {
+		identifyError.value = errorMessage(e, "识别失败，请重试") + "，也可手动填写。";
+	} finally {
+		identifying.value = false;
+	}
+}
 async function save() {
-	if (saving.value) return;
+	if (!loaded.value || saving.value || identifying.value || (plantId.value > 0 && !editing.value))
+		return;
 	message.value = "";
 	if (!form.value.name.trim()) {
 		message.value = "请填写植物昵称";
@@ -295,16 +520,21 @@ async function save() {
 		return;
 	}
 	const fertilize = fertilizeInput.value.trim() === "" ? undefined : Number(fertilizeInput.value);
-	if (fertilize !== undefined && (!Number.isInteger(fertilize) || fertilize < 0 || fertilize > 365)) {
+	if (
+		fertilize !== undefined &&
+		(!Number.isInteger(fertilize) || fertilize < 0 || fertilize > 365)
+	) {
 		message.value = "施肥周期需为 0–365 天的整数";
 		return;
 	}
 	if (!requireLogin()) return;
 	saving.value = true;
 	try {
-		const avatar = localPhoto.value
-			? await upload(localPhoto.value, { prefixPath: "maoyu/plants" })
-			: form.value.avatar;
+		const avatar =
+			identifiedPhoto.value ||
+			(localPhoto.value
+				? await upload(localPhoto.value, { purpose: "plant" })
+				: form.value.avatar);
 		const data = {
 			...form.value,
 			name: form.value.name.trim(),
@@ -318,8 +548,9 @@ async function save() {
 		if (editing.value && plantId.value > 0) await updatePlant({ ...data, id: plantId.value });
 		else await addPlant(data);
 		uni.removeStorageSync(key());
-		await refresh();
-		uni.switchTab({ url: "/pages/plant" });
+		await refresh(true);
+		if (editing.value && getCurrentPages().length > 1) uni.navigateBack();
+		else uni.switchTab({ url: "/pages/plant" });
 	} catch (e) {
 		message.value = errorMessage(e) + "，草稿已保留";
 	} finally {
@@ -361,73 +592,397 @@ onLoad(async (opts) => {
 			autoSeason.value = season !== false;
 		}
 	}
+	initialLocation.value =
+		"plant-location-" + ([0, 1, 2, 4].includes(form.value.location) ? 0 : form.value.location);
 	searchMode.value = opts?.mode === "search";
 	if (searchMode.value) search();
-	if (opts?.mode === "photo") choosePhoto();
+	loaded.value = true;
+	photoEntry.value = opts?.mode === "photo";
+	if (photoEntry.value) choosePhoto();
 });
 </script>
 <style scoped>
+.photo-recognition .m-button {
+	margin-top: 8px;
+}
+.species-query {
+	gap: 10px;
+	border: 1px solid #55ab87;
+	border-radius: 13px;
+	min-height: 50px;
+	padding: 0 12px;
+	background: #fff;
+}
+.clear-species {
+	color: #76817b;
+	font-size: 21px;
+	width: 32px;
+}
+.search-heading {
+	margin: 20px 0 10px;
+}
+.result.m-plain {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 14px;
+	width: 100%;
+	background: #fff;
+	padding: 10px;
+	text-align: left;
+}
+.result-photo {
+	width: 42%;
+	height: 120px;
+	border-radius: 12px;
+	flex-shrink: 0;
+}
+.result-leaf {
+	background: #edf6ef;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.result .m-sub {
+	margin-top: 5px;
+}
+.popular-species {
+	gap: 8px;
+}
+.popular-species .m-plain {
+	flex: 1;
+	padding: 8px 5px;
+	border-radius: 22px;
+	color: #268863;
+	background: #e8f4ec;
+	min-width: 0;
+	font-size: 13px;
+}
+.m-card {
+	border-radius: 15px;
+	box-shadow: none;
+	padding: 14px;
+	margin-bottom: 11px;
+}
 .identity {
 	display: flex;
 	flex-direction: row;
-	gap: 14px;
-	padding: 12px;
+	gap: 16px;
+	padding-top: 14px;
+	padding-bottom: 15px;
+	min-height: 232px;
 }
 .plant-photo {
-	width: 40%;
-	height: 244px;
+	width: 40.4%;
+	height: 188px;
 	position: relative;
-	align-self: stretch;
+	align-self: flex-start;
+	margin: 0;
+	flex-shrink: 0;
+	min-height: 0;
 }
 .plant-photo > image {
 	width: 100%;
 	height: 100%;
-	border-radius: 12px;
+	border-radius: 11px;
 }
 .camera-badge {
 	position: absolute;
-	bottom: 8px;
-	right: 8px;
+	bottom: 6px;
+	right: 6px;
 	border: 1px solid white;
 	border-radius: 50%;
-	background: #3338;
-	width: 36px;
-	height: 36px;
+	background: #434343cc;
+	width: 30px;
+	height: 30px;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 	justify-content: center;
 }
-.identity .m-input {
-	font-size: 13px;
+.identity-fields {
+	flex: 1;
+	min-width: 0;
+	padding-top: 0;
 }
-.cycle-control {
-	background: #edf7f0;
-	border-radius: 12px;
-	padding: 16px;
+.identity-field {
+	margin-bottom: 8px;
+}
+.identity-field:last-child {
+	margin-bottom: 0;
+}
+.field-label {
+	display: block;
+	color: #585c65;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 19px;
+	margin-bottom: 4px;
+}
+.identity-input,
+.date-input {
+	background: #f8f8f8;
+	border: 1px solid #e9e9ec;
+	border-radius: 9px;
+	height: 39px;
+	font-size: 16px;
+	color: #1d2533;
+	padding: 0 11px;
+}
+.input-with-action {
+	position: relative;
+}
+.species-input {
+	padding-right: 30px;
+}
+.species-search {
+	position: absolute;
+	right: 0;
+	top: 0;
+	width: 29px;
+	min-height: 39px;
+}
+.form-chevron {
+	width: 7px;
+	height: 7px;
+	border-top: 1.5px solid #a2a3aa;
+	border-right: 1.5px solid #a2a3aa;
+	transform: rotate(45deg);
+	flex-shrink: 0;
+}
+.date-input {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 12px;
-	margin-bottom: 10px;
+	justify-content: space-between;
+}
+.form-heading {
+	display: block;
+	color: #1e2532;
+	font-size: 17px;
+	font-weight: 650;
+	line-height: 21px;
+}
+.location-card {
+	padding-bottom: 15px;
+}
+.location-scroll {
+	margin-top: 9px;
+	width: 100%;
+	white-space: nowrap;
+}
+.location-options {
+	display: flex;
+	flex-direction: row;
+	gap: 8px;
+	width: 100%;
+}
+.location-option {
+	width: calc((100% - 24px) / 4);
+	min-width: calc((100% - 24px) / 4);
+	height: 40px;
+	min-height: 40px;
+	border-radius: 11px;
+	border: 1px solid #e7e8eb;
+	background: #f8f8f8;
+	gap: 6px;
+	font-size: 13px;
+	font-weight: 600;
+	color: #5a5e65;
+	margin: 0;
+	padding: 0;
+}
+.location-option.selected {
+	background: #50ae87;
+	border-color: #50ae87;
+	color: #fff;
+}
+.location-icon {
+	width: 20px;
+	height: 20px;
+	flex-shrink: 0;
+}
+.reminder-card {
+	padding-bottom: 11px;
+}
+.more-settings {
+	color: #9a9da2;
+	font-size: 10px;
+	min-height: 21px;
+	gap: 5px;
+}
+.settings-chevron {
+	width: 5px;
+	height: 5px;
+	transform: rotate(135deg);
+	margin-top: -3px;
+}
+.settings-chevron.expanded {
+	transform: rotate(-45deg);
+	margin-top: 3px;
+}
+.cycle-control {
+	background: #edf7f1;
+	border-radius: 11px;
+	padding: 10px 14px;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 15px;
+	margin-top: 9px;
+	min-height: 65px;
+}
+.cycle-copy {
+	flex: 1;
+	min-width: 0;
+}
+.cycle-line {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 4px;
+	font-size: 15px;
+	font-weight: 600;
+	color: #1f2733;
+	line-height: 21px;
+}
+.cycle-input {
+	width: 19px;
+	height: 24px;
+	font-size: 22px;
+	font-weight: 600;
+	color: #4ba47f;
+	text-align: center;
+	min-width: 19px;
+}
+.cycle-subtitle {
+	display: block;
+	font-size: 12px;
+	color: #949ba4;
+	line-height: 18px;
+	margin-top: 2px;
+}
+.season-switch {
+	transform: scale(0.94);
+	transform-origin: right center;
+	margin-left: -9px;
 }
 .cycle-control.fertilize {
 	background: #fdf6e7;
+	gap: 9px;
 }
-.season {
-	margin-bottom: 10px;
+.fertilize .cycle-input {
+	width: 42px;
+}
+.form-help {
+	color: #969ba1;
+	font-size: 11px;
+	line-height: 1.6;
+	margin-top: 8px;
+}
+.status-heading {
+	margin-top: 16px;
+	margin-bottom: 9px;
 }
 .danger {
 	color: #d9534f;
 	border-color: #f0c4c2;
 	margin-top: 10px;
+	font-size: 13px;
 }
-.cycle-input {
-	width: 45px;
-	font-size: 26px;
+.last-water-card {
+	padding-top: 13px;
+	padding-bottom: 13px;
+	min-height: 99px;
+}
+.last-water-options {
+	display: flex;
+	flex-direction: row;
+	gap: 8px;
+	margin-top: 10px;
+}
+.last-water-option {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	flex: 1;
+	min-width: 0;
+	min-height: 42px;
+	height: 42px;
+	background: #f8f8f8;
+	border: 1px solid #e6e7eb;
+	border-radius: 10px;
+	font-size: 13px;
 	font-weight: 600;
-	color: #329e6b;
-	text-align: center;
+	color: #5a5e65;
+	margin: 0;
+	padding: 0;
+}
+.last-water-option.selected {
+	border-color: #50ad86;
+	background: #eef7f2;
+	color: #218b60;
+}
+.water-date-picker {
+	flex: 1;
+	min-width: 0;
+}
+.last-water-value {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 10px;
+	height: 42px;
+	background: #eef7f2;
+	border: 1px solid #a7d3bc;
+	border-radius: 10px;
+	padding: 0 12px;
+}
+.water-date-value {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 9px;
+	font-size: 14px;
+	color: #278a62;
+}
+.manage-records {
+	min-height: 36px;
+	font-size: 12px;
+	color: #678575;
+	gap: 6px;
+}
+.manage-records .form-chevron {
+	border-color: #678575;
+	width: 5px;
+	height: 5px;
+}
+.form-footer {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	padding-top: 1px;
+}
+.form-message {
+	width: 148px;
+	height: 69px;
+	margin-bottom: 4px;
+}
+.save-profile {
+	margin-top: 0;
+	height: 49px;
+	min-height: 49px;
+	border-radius: 28px;
+	border-color: #50ae88;
+	background: #50ae88;
+	font-size: 18px;
+	font-weight: 650;
+}
+.guest-note {
+	align-self: center;
 }
 .result {
 	display: flex;

@@ -1,19 +1,24 @@
 <template>
-	<MPage :title="title" back
-		><view v-if="pet" class="m-card m-row"
-			><image class="m-avatar" :src="photo(pet, 'pet')" mode="aspectFill" /><text
+	<MPage :title="title" :layout="formLayout" back
+		><MDewormPet v-if="type === 1 && pet" :pet="pet" form />
+		<MHealthPetBanner v-else-if="(type === 3 || type === 4) && pet" :pet="pet" :medical="type === 4" form />
+		<MHealthPetBanner v-else-if="type === 5 && pet" :pet="pet" daily />
+		<view v-else-if="pet" class="m-card m-row" :class="{ 'weight-pet': type === 2 }"
+			><image class="m-avatar" :src="petPhotoFailed ? asset('cat-avatar.jpg') : photo(pet, 'pet')" mode="aspectFill" @error="petPhotoFailed = true" /><text
 				class="m-name"
 				>{{ pet.name }}</text
 			><text v-if="petId < 0" class="m-sub">示例档案</text></view
 		>
-		<view v-if="type === 2" class="m-card"
-			><text class="m-label">体重（kg）</text
-			><input
-				type="digit"
-				class="m-input weight-input"
-				placeholder="0.0"
-				v-model="form.value"
-		/></view>
+		<view v-if="type === 2" class="m-card weight-field">
+			<text class="m-label">体重（{{ weightUnit }}）</text>
+			<view class="m-row weight-entry">
+				<input type="digit" class="m-grow m-input weight-input" placeholder="0.0" v-model="weightInput" />
+				<view class="m-row weight-units" aria-label="体重单位">
+					<button v-for="unit in ['kg', 'lb']" :key="unit" class="m-plain" :class="{ active: weightUnit === unit }" :aria-pressed="weightUnit === unit" @tap="weightUnit = unit">{{ unit }}</button>
+				</view>
+			</view>
+			<view v-if="lastWeight" class="m-sub weight-last">上次 {{ weightInUnit(lastWeight) }} {{ weightUnit }}</view>
+		</view>
 		<view v-if="type === 0" class="m-card"
 			><text class="m-label">疫苗类型</text
 			><view class="m-choices"
@@ -35,152 +40,281 @@
 				maxlength="100"
 				v-model="form.itemName"
 		/></view>
-		<view v-if="type === 1" class="m-card"
-			><view class="m-between"
-				><text class="m-label">驱虫类型</text
-				><view class="m-choices"
-					><button
+		<view v-if="type === 1" class="deworm-form">
+			<view class="deworm-field">
+				<text class="deworm-label">驱虫类型</text>
+				<view class="deworm-types">
+					<button
 						v-for="d in presets.deworm"
 						:key="d.subType"
-						class="m-choice"
-						:class="{ selected: form.subType === d.subType }"
+						:class="{ 'deworm-type-selected': form.subType === d.subType }"
+						class="m-plain deworm-type"
+						:aria-pressed="form.subType === d.subType"
 						@tap="pickDeworm(d)"
-					>
-						{{ d.subType }}
-					</button></view
-				></view
-			><text class="m-label m-section">品牌</text
-			><view class="m-choices"
-				><button
-					v-for="b in presets.dewormBrands"
-					:key="b"
-					class="m-choice"
-					:class="{ selected: form.itemName === b }"
-					@tap="form.itemName = b"
-				>
-					{{ b }}
-				</button></view
-			><input
-				class="m-input record-input"
-				placeholder="其他品牌 / 药名"
-				maxlength="100"
-				v-model="form.itemName" /><text class="m-label m-section">用量</text
-			><input
-				class="m-input"
-				placeholder="按实际用量填写"
-				maxlength="50"
-				v-model="form.dosage"
-		/></view>
-		<template v-if="type === 3"
-			><view class="m-card"
-				><text class="m-label">药品名称</text
-				><input
-					class="m-input"
-					placeholder="按处方填写"
-					maxlength="100"
-					v-model="form.itemName" /><text class="m-label m-section">每次剂量</text
-				><input
-					class="m-input"
-					placeholder="按医嘱填写"
-					maxlength="50"
-					v-model="form.dosage" /></view
-			><view class="m-card"
-				><text class="m-label">服用频率</text
-				><view class="m-choices"
-					><button
-						v-for="f in presets.medicationFrequencies"
+					>{{ d.subType }}</button>
+				</view>
+			</view>
+			<view class="deworm-field">
+				<text class="deworm-label">品牌</text>
+				<picker class="deworm-control" :range="dewormBrands" :value="dewormBrandIndex" @change="setDewormBrand(Number($event.detail.value))">
+					<view class="deworm-input deworm-picker" :class="{ 'deworm-placeholder': !form.itemName && !customDewormBrand }">
+						<text class="deworm-picker-value">{{ customDewormBrand ? "自定义品牌 / 药名" : form.itemName || "选择品牌" }}</text>
+						<MIcon name="chevron" color="muted" :size="16" />
+					</view>
+				</picker>
+			</view>
+			<view v-if="customDewormBrand" class="deworm-field">
+				<text class="deworm-label">药名</text>
+				<input class="deworm-control deworm-input" v-model="form.itemName" placeholder="输入品牌或药名" placeholder-class="deworm-placeholder" maxlength="100" />
+			</view>
+			<view class="deworm-field">
+				<text class="deworm-label">用量</text>
+				<input class="deworm-control deworm-input" v-model="form.dosage" placeholder="按实际用量填写" placeholder-class="deworm-placeholder" maxlength="50" />
+			</view>
+			<view class="deworm-field">
+				<text class="deworm-label">日期</text>
+				<picker class="deworm-control" mode="date" :end="dateKey()" :value="form.occurDate" @change="setDate($event.detail.value)">
+					<view class="deworm-input deworm-picker">
+						<text>{{ form.occurDate }}</text>
+						<MIcon name="chevron" color="muted" :size="16" />
+					</view>
+				</picker>
+			</view>
+			<view class="deworm-field">
+				<text class="deworm-label">下次驱虫</text>
+				<picker class="deworm-control" mode="date" :start="addDays(form.occurDate, 1)" :value="form.nextDate" @change="setDewormNextDate($event.detail.value)">
+					<view class="deworm-input deworm-picker deworm-next">
+						<text class="deworm-picker-value">{{ nextLabel }} · {{ form.nextDate }}</text>
+						<text class="deworm-change">修改</text>
+					</view>
+				</picker>
+			</view>
+			<view class="deworm-field">
+				<view>
+					<view class="deworm-label">提醒</view>
+					<view class="deworm-support">到期时发送提醒</view>
+				</view>
+				<switch class="deworm-switch" aria-label="驱虫提醒" :checked="form.remind === 1" color="#43a67d" @change="form.remind = $event.detail.value ? 1 : 0" />
+			</view>
+			<view class="deworm-remark">
+				<view class="deworm-label">备注 (选填)</view>
+				<textarea class="deworm-input deworm-remark-input" v-model="form.remark" placeholder="请输入备注内容" placeholder-class="deworm-placeholder" maxlength="500" />
+			</view>
+		</view>
+		<template v-if="type === 3">
+			<view class="med-form-card">
+				<view class="med-form-label">药品名称</view>
+				<view class="med-form-input">
+					<MIcon name="pill" :size="21" />
+					<input class="m-grow" aria-label="药品名称" placeholder="按处方填写" placeholder-class="med-form-placeholder" maxlength="100" v-model="form.itemName" />
+				</view>
+			</view>
+			<view class="med-form-card">
+				<view class="med-form-label">每次剂量</view>
+				<view class="med-form-input">
+					<MIcon name="water" :size="21" />
+					<input class="m-grow" aria-label="每次剂量" placeholder="按医嘱填写" placeholder-class="med-form-placeholder" maxlength="50" v-model="form.dosage" />
+				</view>
+			</view>
+			<view class="med-form-card med-form-schedule">
+				<view class="med-form-label">服用频率</view>
+				<view class="med-form-frequencies">
+					<button
+						v-for="f in presets.medicationFrequencies.slice(0, 2)"
 						:key="f.name"
-						class="m-choice"
-						:class="{ selected: frequency === f.name }"
-						@tap="form.doseTimes = [...f.times]"
-					>
-						{{ f.name }}</button
-					><button class="m-choice" :class="{ selected: frequency === '自定义' }">
+						class="m-plain med-form-frequency"
+						:class="{ 'med-form-selected': frequency === f.name }"
+						:aria-pressed="frequency === f.name"
+						@tap="setMedicationFrequency(f.times)"
+					>{{ f.name }}</button>
+					<button class="m-plain med-form-frequency" :class="{ 'med-form-selected': isCustomFrequency }" :aria-pressed="isCustomFrequency" @tap="customMedicationFrequency = true">自定义</button>
+				</view>
+				<view v-if="isCustomFrequency && presets.medicationFrequencies.length > 2" class="med-form-extra-frequencies">
+					<button
+						v-for="f in presets.medicationFrequencies.slice(2)"
+						:key="f.name"
+						class="m-plain med-form-extra"
+						:class="{ 'med-form-selected': !customMedicationFrequency && frequency === f.name }"
+						@tap="setMedicationFrequency(f.times)"
+					>{{ f.name }}</button>
+				</view>
+
+				<view class="med-form-label med-form-section">服用时间</view>
+				<view class="med-form-times">
+					<view v-for="(time, index) in form.doseTimes" :key="time" class="med-form-chip">
+						<picker class="med-form-time-picker" mode="time" :value="time" @change="setTime(index, $event.detail.value)">
+							<view class="med-form-time"><MIcon name="clock" :size="18" /><text>{{ time }}</text></view>
+						</picker>
+						<button class="m-plain med-form-remove" :aria-label="'移除 ' + time" @tap="removeTime(index)">
+							<MIcon name="close" color="muted" :size="14" />
+						</button>
+					</view>
+					<picker v-if="form.doseTimes.length < 8" mode="time" value="12:00" @change="addTime($event.detail.value)">
+						<view class="med-form-add-time"><MIcon name="plus" :size="16" />添加时间</view>
+					</picker>
+				</view>
+
+				<view class="med-form-label med-form-section">用药时段</view>
+				<view class="med-form-dates">
+					<picker class="m-grow" mode="date" :end="addDays(dateKey(), 30)" :value="form.occurDate" @change="setDate($event.detail.value)">
+						<view class="med-form-input med-form-date">
+							<MIcon name="calendar" :size="17" /><text>{{ formatMedicationDate(form.occurDate) }}</text>
+						</view>
+					</picker>
+					<text class="med-form-dash">—</text>
+					<picker class="m-grow" mode="date" :start="form.occurDate" :end="addDays(form.occurDate, 365)" :value="form.endDate" @change="form.endDate = $event.detail.value">
+						<view class="med-form-input med-form-date">
+							<MIcon name="calendar" :size="17" /><text>{{ formatMedicationDate(form.endDate) }}</text>
+						</view>
+					</picker>
+				</view>
+				<view class="med-form-reminder">
+					<view>
+						<view class="med-form-label">用药提醒</view>
+						<view class="med-form-support">到点提醒我，避免漏服</view>
+					</view>
+					<switch class="med-form-switch" aria-label="用药提醒" :checked="form.remind === 1" color="#47a67e" @change="form.remind = $event.detail.value ? 1 : 0" />
+				</view>
+				<view v-if="editing || form.remark" class="med-form-remark">
+					<view class="med-form-label">备注（选填）</view>
+					<textarea class="med-form-input med-form-remark-input" maxlength="500" placeholder="记录这次照顾的小细节…" v-model="form.remark" />
+				</view>
+				<view class="med-form-caution">
+					<text class="med-form-warning-icon">!</text>
+					<text class="med-form-caution-text">请按兽医处方设置，不自行增减药量。</text>
+					<image class="med-form-art" :src="asset('cat-leaves.png')" mode="aspectFit" />
+				</view>
+			</view>
+		</template>
+		<template v-if="type === 4">
+			<view class="visit-form-card">
+				<view class="visit-form-label">就诊日期 <text class="visit-required">*</text></view>
+				<picker mode="date" aria-label="就诊日期" :end="dateKey()" :value="form.occurDate" @change="setDate($event.detail.value)">
+					<view class="visit-form-input">
+						<MIcon name="calendar" :size="21" /><text class="m-grow">{{ form.occurDate }}</text>
+						<MIcon name="chevron" color="muted" :size="16" />
+					</view>
+				</picker>
+			</view>
+			<view class="visit-form-card">
+				<view class="visit-form-label">医院</view>
+				<view class="visit-form-input">
+					<MIcon name="medical" :size="21" />
+					<input class="m-grow" aria-label="医院" placeholder="请输入医院" placeholder-class="visit-form-placeholder" maxlength="100" v-model="form.hospital" />
+				</view>
+			</view>
+			<view class="visit-form-card">
+				<view class="visit-form-label">诊断/情况</view>
+				<view class="visit-diagnosis-box">
+					<textarea
+						class="visit-diagnosis"
+						aria-label="诊断或情况"
+						maxlength="300"
+						placeholder="请简单记录本次就诊的诊断、情况或医生建议…"
+						placeholder-class="visit-form-placeholder"
+						v-model="form.diagnosis"
+					/>
+					<text class="visit-counter">{{ form.diagnosis.length }}/300</text>
+				</view>
+			</view>
+			<view class="visit-form-card">
+				<view class="visit-form-label">费用 <text class="visit-optional">（可选）</text></view>
+				<view class="visit-form-input">
+					<text class="visit-currency">¥</text>
+					<input class="m-grow" type="digit" aria-label="费用" placeholder="请输入费用金额" placeholder-class="visit-form-placeholder" v-model="form.cost" />
+				</view>
+			</view>
+			<view v-if="editing || form.remark" class="visit-form-card">
+				<view class="visit-form-label">备注 <text class="visit-optional">（可选）</text></view>
+				<textarea class="visit-diagnosis-box visit-diagnosis" v-model="form.remark" maxlength="500" placeholder="记录这次照顾的小细节…" placeholder-class="visit-form-placeholder" />
+			</view>
+		</template>
+		<template v-if="type === 5">
+			<view class="daily-card">
+				<view class="m-between daily-heading">
+					<text class="daily-label">选择打卡事项</text>
+					<button class="m-plain daily-custom" :class="{ 'daily-custom-selected': custom }" :aria-pressed="custom" :disabled="dailyLocked" @tap="setDailyCustom">
 						自定义
-					</button></view
-				><text class="m-label m-section">服用时间</text
-				><view class="time-list"
-					><view v-for="(t, i) in form.doseTimes" :key="t" class="time-chip"
-						><picker mode="time" :value="t" @change="setTime(i, $event.detail.value)"
-							><view class="m-row"
-								><MIcon name="clock" :size="16" /><text>{{ t }}</text></view
-							></picker
-						><button class="m-plain" @tap="removeTime(i)">
-							<MIcon name="close" color="muted" :size="14" /></button></view
-					><picker
-						v-if="form.doseTimes.length < 8"
-						mode="time"
-						value="12:00"
-						@change="addTime($event.detail.value)"
-						><view class="time-chip add">＋ 添加时间</view></picker
-					></view
-				><text class="m-label m-section">用药时段</text
-				><view class="m-row period-row"
-					><picker
-						class="m-grow"
-						mode="date"
-						:end="addDays(dateKey(), 30)"
-						:value="form.occurDate"
-						@change="setDate($event.detail.value)"
-						><view class="m-input">{{ form.occurDate }}</view></picker
-					><text class="m-sub">—</text
-					><picker
-						class="m-grow"
-						mode="date"
-						:start="form.occurDate"
-						:end="addDays(form.occurDate, 365)"
-						:value="form.endDate"
-						@change="form.endDate = $event.detail.value"
-						><view class="m-input">{{ form.endDate }}</view></picker
-					></view
-				><view class="m-sub m-section">共 {{ courseDays }} 天</view></view
-			></template
-		>
-		<view v-if="type === 4" class="m-card"
-			><text class="m-label">医院</text
-			><input
-				class="m-input"
-				placeholder="请输入医院"
-				maxlength="100"
-				v-model="form.hospital" /><text class="m-label m-section">诊断/情况</text
-			><textarea
-				class="m-input m-textarea"
-				maxlength="300"
-				placeholder="请简单记录本次就诊的诊断、情况或医生建议…"
-				v-model="form.diagnosis" /><text class="m-label m-section">费用（可选）</text
-			><input
-				type="digit"
-				class="m-input"
-				placeholder="请输入费用金额（元）"
-				v-model="form.cost"
-		/></view>
-		<view v-if="type === 5" class="m-card"
-			><text class="m-label">选择打卡事项</text
-			><view class="daily-grid"
-				><button
-					v-for="item in presets.daily"
-					:key="item"
-					class="daily-item m-plain"
-					:class="{ selected: !custom && form.itemName === item }"
-					@tap="pickDaily(item)"
-				>
-					<text class="daily-symbol">{{ DAILY_SYMBOLS[item] || "🐾" }}</text
-					><text>{{ item }}</text></button
-				><button
-					class="daily-item m-plain"
-					:class="{ selected: custom }"
-					@tap="customName"
-				>
-					<text class="daily-symbol">✏️</text><text>自定义</text>
-				</button></view
-			><input
-				v-if="custom"
-				class="m-input record-input"
-				placeholder="今天记录什么"
-				maxlength="100"
-				v-model="form.itemName"
-		/></view>
-		<view v-if="type !== 3" class="m-card"
+					</button>
+				</view>
+				<view class="daily-grid">
+					<button
+						v-for="item in dailyItems"
+						:key="item"
+						class="m-plain daily-item"
+						:class="{ 'daily-selected': !custom && form.itemName === item }"
+						:aria-pressed="!custom && form.itemName === item"
+						:disabled="dailyLocked"
+						@tap="pickDaily(item)"
+					>
+						<view v-if="!custom && form.itemName === item" class="daily-tick">
+							<MIcon name="check" color="white" :size="11" />
+						</view>
+						<image class="daily-symbol" :src="dailyIcon(item)" mode="aspectFit" />
+						<text>{{ item }}</text>
+					</button>
+				</view>
+				<input
+					v-if="custom"
+					class="daily-input daily-custom-name"
+					aria-label="自定义打卡事项"
+					placeholder="今天记录什么"
+					placeholder-class="daily-placeholder"
+					maxlength="100"
+					:disabled="dailyLocked"
+					v-model="form.itemName"
+				/>
+			</view>
+
+			<view class="daily-card">
+				<view class="daily-label">打卡时间</view>
+				<view class="daily-when">
+					<picker class="m-grow" mode="date" aria-label="打卡日期" :end="dateKey()" :value="form.occurDate" :disabled="dailyLocked" @change="setDate($event.detail.value)">
+						<view class="daily-input daily-date">
+							<MIcon name="calendar" :size="18" />
+							<text v-if="form.occurDate === dateKey()" class="daily-today">今天</text><text>{{ form.occurDate }}</text>
+						</view>
+					</picker>
+					<picker mode="time" aria-label="打卡时间" :value="form.occurTime" :disabled="dailyLocked" @change="form.occurTime = $event.detail.value">
+						<view class="daily-input daily-time">
+							<MIcon name="clock" color="muted" :size="18" /><text>{{ form.occurTime || "选择时间" }}</text>
+							<MIcon name="chevron" color="muted" :size="13" />
+						</view>
+					</picker>
+				</view>
+				<view class="daily-label daily-section">打卡照片 <text class="daily-optional">（可选）</text></view>
+				<view class="daily-photos">
+					<button
+						v-if="photos.length < 9"
+						class="m-plain daily-add-photo"
+						:disabled="dailyLocked"
+						@tap="choosePhotos"
+					>
+						<MIcon name="camera" color="muted" :size="24" /><text>添加照片</text>
+					</button>
+					<view v-for="(p, i) in photos" :key="p.src" class="daily-photo">
+						<image :src="p.src" mode="aspectFill" @tap="preview(i)" />
+						<button v-if="!done" class="m-plain photo-remove" :disabled="dailyLocked" :aria-label="'移除第 ' + (i + 1) + ' 张照片'" @tap="photos.splice(i, 1)">
+							<MIcon name="close" color="white" :size="12" />
+						</button>
+					</view>
+				</view>
+				<view class="daily-label daily-section">备注 <text class="daily-optional">（可选）</text></view>
+				<view class="daily-remark-box">
+					<textarea
+						class="daily-remark"
+						aria-label="打卡备注"
+						placeholder="记录一下今天的情况吧…"
+						placeholder-class="daily-placeholder"
+						:maxlength="dailyRemarkLimit"
+						:disabled="dailyLocked"
+						v-model="form.remark"
+					/>
+					<text class="daily-counter">{{ form.remark.length }}/{{ dailyRemarkLimit }}</text>
+				</view>
+			</view>
+		</template>
+		<view v-if="type === 0 || type === 2" class="m-card"
 			><text class="m-label">{{ dateLabel }}</text
 			><view class="m-row date-row"
 				><picker
@@ -191,17 +325,9 @@
 					@change="setDate($event.detail.value)"
 					><view class="m-input m-between"
 						>{{ form.occurDate }}<MIcon name="calendar" color="muted" :size="20" /></view></picker
-				><picker
-					v-if="type === 5"
-					mode="time"
-					:value="form.occurTime"
-					@change="form.occurTime = $event.detail.value"
-					><view class="m-input time-input"
-						><MIcon name="clock" color="muted" :size="18" />{{ form.occurTime }}</view
-					></picker
 				></view
-			><template v-if="type === 0 || type === 1"
-				><text class="m-label m-section">下次{{ type === 0 ? "接种" : "驱虫" }}</text
+			><template v-if="type === 0"
+				><text class="m-label m-section">下次接种</text
 				><picker
 					mode="date"
 					:start="addDays(form.occurDate, 1)"
@@ -213,36 +339,41 @@
 				></template
 			></view
 		>
-		<view v-if="[0, 1, 3].includes(type)" class="m-card m-between"
+		<view v-if="type === 0" class="m-card m-between"
 			><view
-				><view class="m-name">{{ type === 3 ? "用药提醒" : "提醒" }}</view
-				><view class="m-sub">{{
-					type === 3 ? "到点提醒我，避免漏服" : "到期前与当天发送提醒"
-				}}</view></view
+				><view class="m-name">提醒</view
+				><view class="m-sub">到期前与当天发送提醒</view></view
 			><switch
 				:checked="form.remind === 1"
 				color="#48aa7b"
 				@change="form.remind = $event.detail.value ? 1 : 0"
 		/></view>
-		<view v-if="type === 4 || type === 5 || photos.length" class="m-card"
-			><text class="m-label">{{ type === 4 ? "处方照片（可选）" : "照片（可选）" }}</text
-			><view class="photo-grid"
-				><view v-for="(p, i) in photos" :key="p.src" class="photo-item"
-					><image :src="p.src" mode="aspectFill" @tap="preview(i)" /><button
-						class="m-plain photo-remove"
-						@tap="photos.splice(i, 1)"
-					>
-						<MIcon name="close" color="white" :size="12" /></button></view
-				><button v-if="photos.length < 9" class="photo-add m-plain" @tap="choosePhotos">
-					<MIcon name="camera" color="muted" :size="24" /><text class="m-sub"
-						>添加照片</text
-					>
-				</button></view
-			><view v-if="type === 4" class="m-sub m-section"
-				>可上传处方单、检查报告等照片</view
-			></view
-		>
-		<view class="m-card"
+		<view v-if="type !== 5 && (type === 4 || photos.length)" :class="type === 4 ? 'visit-form-card visit-photo-card' : 'm-card'">
+			<view v-if="type === 4" class="visit-form-label">处方照片 <text class="visit-optional">（可选）</text></view>
+			<text v-else class="m-label">照片（可选）</text>
+			<view v-if="photos.length || type !== 4" class="photo-grid">
+				<view v-for="(p, i) in photos" :key="p.src" class="photo-item">
+					<image :src="p.src" mode="aspectFill" @tap="preview(i)" />
+					<button class="m-plain photo-remove" :aria-label="'移除第 ' + (i + 1) + ' 张照片'" @tap="photos.splice(i, 1)">
+						<MIcon name="close" color="white" :size="12" />
+					</button>
+				</view>
+				<button v-if="type !== 4 && photos.length < 9" class="photo-add m-plain" @tap="choosePhotos">
+					<MIcon name="camera" color="muted" :size="24" /><text class="m-sub">添加照片</text>
+				</button>
+			</view>
+			<view v-if="type === 4 && photos.length < 9" class="visit-photo-row">
+				<button class="m-plain visit-photo-add" @tap="choosePhotos">
+					<MIcon name="plus" :size="24" /><text>上传照片</text>
+				</button>
+				<view class="m-grow visit-photo-help">
+					<view>可上传处方单、检查报告等照片</view>
+					<view>支持 JPG、PNG 等图片格式</view>
+				</view>
+				<image class="visit-photo-art" :src="asset('cat-leaves.png')" mode="aspectFit" />
+			</view>
+		</view>
+		<view v-if="type === 0 || type === 2" class="m-card"
 			><template v-if="type === 0"
 				><text class="m-label">接种医院（选填）</text
 				><input
@@ -254,19 +385,23 @@
 			><textarea
 				class="m-input m-textarea"
 				maxlength="500"
-				:placeholder="type === 5 ? '记录一下今天的情况吧…' : '记录这次照顾的小细节…'"
+				placeholder="记录这次照顾的小细节…"
 				v-model="form.remark"
 		/></view>
-		<view v-if="type === 3" class="m-note">请按兽医处方设置，不自行增减药量。</view
-		><view v-if="type === 1" class="m-note">用量以兽医指导或产品说明为准。</view
+		<view v-if="type === 1" class="deworm-note"><text class="deworm-info">i</text>用量以兽医指导或产品说明为准。</view
 		><view v-if="message" class="m-error-text">{{ message }}</view>
 		<template v-if="done"
-			><view class="done-bar m-row"
-				><MIcon name="check" :size="18" /><text class="m-grow">记录好了</text
-				><button class="m-plain m-link" @tap="undoCheckin">撤销</button></view
-			><button class="m-button full" @tap="back">完成</button></template
+			><button class="m-button full daily-save" :disabled="undoing" @tap="back">完成</button>
+			<view class="daily-confirm" aria-live="polite">
+				<view class="daily-confirm-prompt">
+					<view class="daily-confirm-check"><MIcon name="check" color="white" :size="14" /></view>
+					<text>记录好了</text>
+					<button class="m-plain daily-undo" :disabled="undoing" @tap="undoCheckin">{{ undoing ? "撤销中…" : "撤销" }}</button>
+				</view>
+				<image class="daily-confirm-art" :src="asset('cat-leaves.png')" mode="aspectFit" />
+			</view></template
 		><template v-else
-			><button class="m-button full" :disabled="saving" @tap="save">
+			><button class="m-button full" :class="{ 'deworm-save': type === 1, 'med-form-save': type === 3, 'visit-form-save': type === 4, 'daily-save': type === 5 }" :disabled="!ready || saving" @tap="save">
 				{{ saving ? "正在保存…" : saveText }}</button
 			><button v-if="editing" class="m-button outline full delete-btn" @tap="remove">
 				删除这条记录
@@ -277,6 +412,8 @@
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
 import MPage from "@/components/MPage.uvue";
+import MDewormPet from "@/components/MDewormPet.uvue";
+import MHealthPetBanner from "@/components/MHealthPetBanner.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import { upload } from "@/.cool";
 import {
@@ -284,13 +421,14 @@ import {
 	updateHealthRecord,
 	removeHealthRecord,
 	healthDetail,
+	healthList,
 	healthPresets,
 	checkin,
 	HEALTH_TYPE_NAMES,
 	type HealthPresets,
 	type PetHealth
 } from "@/api/pet";
-import { useMaoyu, photo, dateKey, addDays, requireLogin } from "@/composables/maoyu";
+import { useMaoyu, asset, photo, dateKey, addDays, requireLogin } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
 import { askSubscribe } from "@/utils/subscribe";
 
@@ -307,27 +445,36 @@ const FALLBACK: HealthPresets = {
 		{ name: "每日2次", times: ["09:00", "21:00"] }
 	]
 };
-const DATE_LABELS: Record<number, string> = { 0: "接种日期", 4: "就诊日期", 5: "打卡时间" };
-const DAILY_SYMBOLS: Record<string, string> = {
-	喂食: "🍚",
-	洗澡: "🛁",
-	美容: "✂️",
-	剪指甲: "💅",
-	遛狗: "🦮",
-	陪伴: "🧡",
-	铲屎: "🧹"
+const DAILY_ICONS: Record<string, string> = {
+	喂食: "feed",
+	洗澡: "bath",
+	美容: "groom",
+	剪指甲: "trim",
+	遛狗: "walk",
+	铲屎: "litter",
+	陪伴: "companion"
 };
+const DAILY_ORDER = ["喂食", "洗澡", "美容", "剪指甲", "遛狗", "铲屎", "陪伴"];
 const { visiblePets, refresh } = useMaoyu(),
 	petId = ref(0),
 	type = ref(2),
 	recordId = ref(0),
 	saving = ref(false),
+	ready = ref(false),
 	message = ref(""),
 	presets = ref<HealthPresets>(FALLBACK),
 	custom = ref(false),
+	customDewormBrand = ref(false),
+	customMedicationFrequency = ref(false),
+	visitProjectName = ref(""),
 	cycle = ref(365),
 	photos = ref<{ src: string; remote: string }[]>([]),
-	done = ref(0);
+	done = ref(0),
+	undoing = ref(false),
+	dailyRemarkLimit = ref(100),
+	weightUnit = ref("kg"),
+	priorWeights = ref<PetHealth[]>([]),
+	petPhotoFailed = ref(false);
 
 const pad = (n: number) => (n < 10 ? "0" : "") + n;
 function clock() {
@@ -356,6 +503,61 @@ function blank() {
 	};
 }
 const form = ref(blank());
+const POUNDS_PER_KG = 2.2046226218;
+const lbsInput = ref("");
+function weightInUnit(value: number) {
+	return Number((weightUnit.value === "lb" ? value * POUNDS_PER_KG : value).toFixed(2));
+}
+watch(weightUnit, (unit) => {
+	if (unit === "lb") {
+		const weight = Number(form.value.value);
+		lbsInput.value = form.value.value && Number.isFinite(weight) ? String(weightInUnit(weight)) : "";
+	}
+});
+const weightInput = computed({
+	get: () => weightUnit.value === "lb" ? lbsInput.value : form.value.value,
+	set: (value: string) => {
+		if (weightUnit.value === "kg") {
+			form.value.value = value;
+			return;
+		}
+		lbsInput.value = value;
+		const weight = Number(value);
+		form.value.value = value && Number.isFinite(weight) ? String(Number((weight / POUNDS_PER_KG).toFixed(3))) : "";
+	}
+});
+const lastWeight = computed(() => {
+	const previous = priorWeights.value.find((row) => row.id !== recordId.value && row.occurDate <= form.value.occurDate && Number(row.value) > 0);
+	return Number(previous?.value || 0);
+});
+const dailyLocked = computed(() => saving.value || done.value > 0);
+const dailyItems = computed(() => {
+	const items = presets.value.daily;
+	return [...DAILY_ORDER.filter((item) => items.includes(item)), ...items.filter((item) => !DAILY_ORDER.includes(item))];
+});
+function dailyIcon(item: string) {
+	const icon = DAILY_ICONS[item];
+	return asset(icon ? "daily/" + icon + ".svg" : "icons/paw-green.svg");
+}
+const dewormBrands = computed(() => ["不填写", ...presets.value.dewormBrands, "自定义品牌 / 药名"]);
+const dewormBrandIndex = computed(() =>
+	customDewormBrand.value ? dewormBrands.value.length - 1 : Math.max(0, dewormBrands.value.indexOf(form.value.itemName))
+);
+function setDewormBrand(index: number) {
+	const isCustom = index === dewormBrands.value.length - 1;
+	if (isCustom && customDewormBrand.value) return;
+	customDewormBrand.value = isCustom;
+	form.value.itemName = index > 0 && !isCustom ? dewormBrands.value[index] || "" : "";
+}
+function setDewormNextDate(date: string) {
+	form.value.nextDate = date;
+	cycle.value = between(form.value.occurDate, date);
+}
+function restoreDewormBrand() {
+	const name = form.value.itemName;
+	if (name === form.value.subType + "驱虫") form.value.itemName = "";
+	customDewormBrand.value = !!form.value.itemName && !presets.value.dewormBrands.includes(form.value.itemName);
+}
 const pet = computed(() => visiblePets.value.find((p) => p.id === petId.value)),
 	editing = computed(() => recordId.value > 0),
 	title = computed(() => {
@@ -372,14 +574,22 @@ const pet = computed(() => visiblePets.value.find((p) => p.id === petId.value)),
 					? "保存并设置提醒"
 					: "保存记录"
 	),
-	dateLabel = computed(() => DATE_LABELS[type.value] || "日期"),
+	formLayout = computed(() => {
+		if (type.value === 1) return "deworm-form-page";
+		if (type.value === 3) return "medication-form-page";
+		if (type.value === 5) return "daily-page";
+		return type.value === 4 ? "medical-form-page" : "care-design-page";
+	}),
+	dateLabel = computed(() => type.value === 0 ? "接种日期" : type.value === 2 ? "记录日期" : "日期"),
 	frequency = computed(
 		() =>
-			presets.value.medicationFrequencies.find(
+			(customMedicationFrequency.value ? "自定义" : presets.value.medicationFrequencies.find(
 				(f) => f.times.join() === form.value.doseTimes.join()
-			)?.name || "自定义"
+			)?.name) || "自定义"
 	),
-	courseDays = computed(() => Math.max(1, between(form.value.occurDate, form.value.endDate) + 1)),
+	isCustomFrequency = computed(() =>
+		!presets.value.medicationFrequencies.slice(0, 2).some((f) => f.name === frequency.value)
+	),
 	nextLabel = computed(() => {
 		const d = between(form.value.occurDate, form.value.nextDate);
 		return d >= 360 ? `${Math.round(d / 365)}年后` : d >= 28 ? `${Math.round(d / 30)}个月后` : `${d}天后`;
@@ -409,6 +619,14 @@ function pickDaily(item: string) {
 	custom.value = false;
 	form.value.itemName = item;
 }
+function setDailyCustom() {
+	if (!custom.value) customName();
+}
+function restoreDailyFields() {
+	dailyRemarkLimit.value = form.value.remark.length > 100 ? 500 : 100;
+	if (!editing.value && !form.value.itemName) pickDaily(dailyItems.value[0] || "");
+	custom.value = !!form.value.itemName && !dailyItems.value.includes(form.value.itemName);
+}
 function customName() {
 	custom.value = true;
 	form.value.itemName = "";
@@ -417,6 +635,14 @@ function setDate(s: string) {
 	form.value.occurDate = s;
 	if (type.value === 0 || type.value === 1) form.value.nextDate = addDays(s, cycle.value);
 	if (type.value === 3 && form.value.endDate < s) form.value.endDate = s;
+}
+function formatMedicationDate(date: string) {
+	const parts = date.split("-");
+	return parts.length === 3 ? parts[0] + "年" + Number(parts[1]) + "月" + Number(parts[2]) + "日" : date;
+}
+function setMedicationFrequency(times: string[]) {
+	customMedicationFrequency.value = false;
+	form.value.doseTimes = [...times];
 }
 function addTime(t: string) {
 	if (!form.value.doseTimes.includes(t)) form.value.doseTimes = [...form.value.doseTimes, t].sort();
@@ -444,7 +670,7 @@ function preview(i: number) {
 }
 async function uploadPhotos() {
 	for (const p of photos.value) {
-		if (!p.remote) p.remote = await upload(p.src, { prefixPath: "maoyu/health" });
+		if (!p.remote) p.remote = await upload(p.src, { purpose: "health" });
 	}
 	return photos.value.map((p) => p.remote);
 }
@@ -454,7 +680,7 @@ function validate() {
 		t = type.value;
 	if (t === 2) {
 		const v = Number(f.value);
-		if (!Number.isFinite(v) || v <= 0 || v > 1000) return "请填写有效体重（大于 0，单位 kg）";
+		if (!Number.isFinite(v) || v <= 0 || v > 1000) return "请填写有效体重（大于 0）";
 	}
 	if ([0, 3, 5].includes(t) && !f.itemName.trim())
 		return t === 5 ? "请选择打卡事项" : t === 3 ? "请填写药品名称" : "请选择或填写疫苗名称";
@@ -464,8 +690,9 @@ function validate() {
 		if (f.endDate < f.occurDate) return "结束日期不能早于开始日期";
 	}
 	if (t === 4) {
+		if (!f.occurDate) return "请选择就诊日期";
 		if (!f.hospital.trim() && !f.diagnosis.trim()) return "请填写医院或诊断情况";
-		if (f.cost !== "" && !(Number(f.cost) >= 0)) return "请填写有效的费用";
+		if (f.cost !== "" && !(Number(f.cost) >= 0 && Number(f.cost) <= 999999)) return "请填写有效的费用";
 	}
 	return "";
 }
@@ -502,7 +729,7 @@ function payload(attachments: string[]) {
 		});
 	if (t === 4)
 		Object.assign(data, {
-			itemName: f.hospital.trim() || "就医记录",
+			itemName: visitProjectName.value || f.hospital.trim() || "就医记录",
 			hospital: f.hospital.trim(),
 			diagnosis: f.diagnosis.trim(),
 			cost: f.cost === "" ? null : Number(f.cost)
@@ -511,7 +738,7 @@ function payload(attachments: string[]) {
 	return data;
 }
 async function save() {
-	if (saving.value) return;
+	if (!ready.value || saving.value || done.value) return;
 	message.value = validate();
 	if (message.value) return;
 	if (!requireLogin()) return;
@@ -535,12 +762,13 @@ async function save() {
 				photos: data.attachments,
 				remark: data.remark
 			});
-			uni.removeStorageSync(key());
+			if (!r?.id) throw new Error("未收到打卡结果");
 			done.value = r.id;
+			uni.removeStorageSync(key());
 			return;
 		} else await addHealthRecord(data);
 		uni.removeStorageSync(key());
-		uni.navigateBack();
+		back();
 	} catch (e) {
 		message.value = errorMessage(e) + "，输入已保留，请重试";
 	} finally {
@@ -548,16 +776,27 @@ async function save() {
 	}
 }
 async function undoCheckin() {
+	if (!done.value || undoing.value) return;
+	undoing.value = true;
+	message.value = "";
 	try {
 		await removeHealthRecord(done.value);
 		done.value = 0;
+		uni.setStorageSync(key(), form.value);
 		uni.showToast({ title: "已撤销", icon: "none" });
 	} catch (e) {
 		message.value = errorMessage(e);
+	} finally {
+		undoing.value = false;
 	}
 }
 function back() {
-	uni.navigateBack();
+	const url = `/package-user/pet-records?petId=${petId.value}&type=${type.value}`;
+	if (getCurrentPages().length <= 1) {
+		uni.redirectTo({ url });
+		return;
+	}
+	uni.navigateBack({ fail: () => uni.redirectTo({ url }) });
 }
 function remove() {
 	uni.showModal({
@@ -568,7 +807,7 @@ function remove() {
 			if (!res.confirm) return;
 			try {
 				await removeHealthRecord(recordId.value);
-				uni.navigateBack();
+				back();
 			} catch (e) {
 				message.value = errorMessage(e);
 			}
@@ -576,6 +815,9 @@ function remove() {
 	});
 }
 function fill(r: PetHealth) {
+	if (r.type === 4 && r.itemName !== r.hospital && r.itemName !== "就医记录") {
+		visitProjectName.value = r.itemName;
+	}
 	form.value = {
 		...blank(),
 		itemName: r.itemName || "",
@@ -594,22 +836,32 @@ function fill(r: PetHealth) {
 		remark: r.remark || ""
 	};
 	if (r.cycleDays) cycle.value = r.cycleDays;
-	custom.value =
-		(r.type === 0 && !presets.value.vaccine.some((v) => v.name === r.itemName)) ||
-		(r.type === 5 && !presets.value.daily.includes(r.itemName));
+	if (r.type === 1) restoreDewormBrand();
+	custom.value = r.type === 0 && !presets.value.vaccine.some((v) => v.name === r.itemName);
+	if (r.type === 5) restoreDailyFields();
 	photos.value = (r.photos || []).map((src) => ({ src, remote: src }));
 }
 function defaults() {
 	const draft = uni.getStorageSync(key());
 	if (draft && typeof draft === "object") {
 		form.value = { ...blank(), ...draft };
+		if (type.value === 5) {
+			restoreDailyFields();
+			return;
+		}
 		custom.value = type.value === 0 && !presets.value.vaccine.some((v) => v.name === draft.itemName);
+		if (type.value === 1) {
+			restoreDewormBrand();
+			const days = between(form.value.occurDate, form.value.nextDate);
+			if (days > 0) cycle.value = days;
+		}
 		return;
 	}
 	if (type.value === 0) {
 		if (presets.value.vaccine.length) pickVaccine(presets.value.vaccine[0]);
 		else form.value.nextDate = addDays(dateKey(), 365);
 	}
+	if (type.value === 5) restoreDailyFields();
 	if (type.value === 1) {
 		const d = presets.value.deworm.find((x) => x.subType === "体外") || presets.value.deworm[0];
 		if (d) pickDeworm(d);
@@ -624,6 +876,7 @@ onLoad(async (opts) => {
 		let record: PetHealth | null = null;
 		if (editing.value) {
 			record = await healthDetail(recordId.value);
+			if (!record) throw new Error("找不到这条记录，请返回列表重试");
 			petId.value = record.petId;
 			type.value = record.type;
 		}
@@ -633,80 +886,650 @@ onLoad(async (opts) => {
 		}
 		if (record) fill(record);
 		else defaults();
+		ready.value = true;
+		if (type.value === 2 && petId.value > 0) {
+			const records = await healthList(petId.value, 2).catch(() => null);
+			priorWeights.value = (records || []).slice().sort((a, b) => b.occurDate.localeCompare(a.occurDate) || b.id - a.id);
+		}
 	} catch (e) {
 		message.value = errorMessage(e);
 	}
 });
 </script>
 <style scoped>
+.daily-card {
+	margin-bottom: 10px;
+	padding: 10px 13px 11px;
+	border-radius: 13px;
+	background: #fdfefd;
+}
+.daily-label {
+	color: #202735;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.45;
+}
+.daily-heading { margin-bottom: 4px; }
+.daily-heading .daily-custom {
+	min-height: 23px;
+	padding: 0 2px 0 8px;
+	color: #707b87;
+	font-size: 11px;
+}
+.daily-heading .daily-custom-selected { color: #2d8f66; }
+.daily-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 6px;
+}
+.daily-grid .daily-item {
+	position: relative;
+	flex-direction: column;
+	gap: 3px;
+	min-height: 82px;
+	border: 1px solid #e7e8eb;
+	border-radius: 11px;
+	background: #f7f7f8;
+	color: #283240;
+	font-size: 13px;
+	font-weight: 650;
+}
+.daily-grid .daily-selected {
+	border-color: #38a479;
+	background: #eaf5ef;
+	color: #268b65;
+}
+.daily-symbol { width: 47px; height: 47px; }
+.daily-tick,
+.daily-confirm-check {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: #43a47c;
+}
+.daily-tick {
+	position: absolute;
+	right: 5px;
+	top: 5px;
+	width: 15px;
+	height: 15px;
+}
+.daily-when {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 7px;
+	margin-top: 7px;
+}
+.daily-input,
+.daily-remark-box {
+	box-sizing: border-box;
+	border: 1px solid #e7e8eb;
+	border-radius: 10px;
+	background: #f7f7f8;
+	color: #202735;
+}
+.daily-input {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+	min-height: 38px;
+	padding: 0 10px;
+	font-size: 14px;
+}
+.daily-custom-name { width: 100%; margin-top: 8px; }
+.daily-date, .daily-time { white-space: nowrap; }
+.daily-time { gap: 5px; }
+.daily-today { font-weight: 650; }
+.daily-section { margin-top: 14px; }
+.daily-optional { color: #737d8b; font-size: 13px; font-weight: 400; }
+.daily-photos {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 6px;
+}
+.daily-photos .daily-add-photo,
+.daily-photo {
+	position: relative;
+	width: 82px;
+	height: 77px;
+	border-radius: 8px;
+}
+.daily-photos .daily-add-photo {
+	flex-direction: column;
+	gap: 3px;
+	border: 1px dashed #c9cdd2;
+	background: #f7f7f8;
+	color: #737d8b;
+	font-size: 11px;
+}
+.daily-photo image { width: 100%; height: 100%; border-radius: 8px; }
+.daily-remark-box {
+	position: relative;
+	margin-top: 6px;
+	padding: 8px 10px 16px;
+}
+.daily-remark {
+	display: block;
+	width: 100%;
+	height: 30px;
+	font-size: 13px;
+	line-height: 1.45;
+}
+.daily-counter {
+	position: absolute;
+	right: 8px;
+	bottom: 3px;
+	color: #778391;
+	font-size: 10px;
+}
+.daily-placeholder { color: #848e9b; }
+.m-button.daily-save {
+	min-height: 45px;
+	margin-top: 0;
+	border-radius: 25px;
+	background: #4da682;
+	border-color: #4da682;
+	color: #fff;
+	font-size: 17px;
+}
+.daily-confirm {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 42px;
+	margin-top: 9px;
+}
+.daily-confirm-prompt {
+	z-index: 1;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 7px;
+	min-height: 34px;
+	padding: 5px 10px;
+	border-radius: 20px;
+	background: #e7f5ee;
+	color: #27895f;
+	font-size: 12px;
+}
+.daily-confirm-check { width: 20px; height: 20px; }
+.daily-confirm-prompt .daily-undo {
+	min-height: 24px;
+	margin-left: 5px;
+	padding-left: 10px;
+	border-left: 1px solid #bfe0d0;
+	color: #27895f;
+	font-size: 12px;
+}
+.daily-confirm-art {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	width: 93px;
+	height: 42px;
+	pointer-events: none;
+}
+@media (max-width: 350px) {
+	.daily-date, .daily-time { gap: 4px; padding: 0 6px; font-size: 12px; }
+	.daily-confirm-art { width: 64px; }
+}
+.visit-form-card {
+	padding: 11px 14px 10px;
+	margin-bottom: 10px;
+	background: #fdfefd;
+	border-radius: 14px;
+}
+.visit-form-label {
+	font-size: 15px;
+	line-height: 1.45;
+	font-weight: 700;
+	color: #202735;
+}
+.visit-required {
+	color: #d34343;
+	margin-left: 3px;
+}
+.visit-optional {
+	font-size: 13px;
+	font-weight: 400;
+	color: #65707e;
+}
+.visit-form-input,
+.visit-diagnosis-box {
+	box-sizing: border-box;
+	margin-top: 7px;
+	border: 1px solid #e7e8eb;
+	border-radius: 10px;
+	background: #f7f7f8;
+	color: #202735;
+}
+.visit-form-input {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12px;
+	min-height: 40px;
+	padding: 0 11px;
+	font-size: 14px;
+}
+.visit-form-placeholder { color: #818a99; }
+.visit-currency {
+	min-width: 18px;
+	text-align: center;
+	font-size: 17px;
+	font-weight: 650;
+}
+.visit-diagnosis-box {
+	position: relative;
+	padding: 9px 11px 17px;
+}
+.visit-diagnosis {
+	display: block;
+	width: 100%;
+	height: 40px;
+	color: #202735;
+	font-size: 13px;
+	line-height: 1.45;
+}
+.visit-diagnosis-box.visit-diagnosis {
+	height: 67px;
+	padding-bottom: 8px;
+}
+.visit-counter {
+	position: absolute;
+	right: 9px;
+	bottom: 3px;
+	color: #778391;
+	font-size: 10px;
+}
+.visit-photo-card .photo-grid { margin-top: 8px; }
+.visit-photo-row {
+	position: relative;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 12px;
+	margin-top: 9px;
+}
+.visit-photo-row .visit-photo-add {
+	flex-shrink: 0;
+	flex-direction: column;
+	gap: 4px;
+	width: 90px;
+	height: 75px;
+	border: 1px dashed #bcc4ce;
+	border-radius: 8px;
+	color: #717b8b;
+	font-size: 12px;
+}
+.visit-photo-help {
+	padding-right: 80px;
+	color: #747e8d;
+	font-size: 10px;
+	line-height: 1.55;
+}
+.visit-photo-art {
+	position: absolute;
+	right: -1px;
+	bottom: 0;
+	width: 81px;
+	height: 55px;
+	pointer-events: none;
+}
+.m-button.visit-form-save {
+	min-height: 47px;
+	margin-top: 0;
+	border-radius: 26px;
+	background: #47a67e;
+	border-color: #47a67e;
+	color: #fff;
+	font-size: 17px;
+}
+@media (max-width: 350px) {
+	.visit-photo-help { padding-right: 51px; }
+	.visit-photo-art { width: 51px; }
+}
+.med-form-card {
+	padding: 10px 14px 11px;
+	margin-bottom: 10px;
+	border-radius: 14px;
+	background: #fdfefd;
+}
+.med-form-label {
+	color: #202735;
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.45;
+}
+.med-form-input {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 10px;
+	min-height: 40px;
+	margin-top: 6px;
+	padding: 0 11px;
+	border: 1px solid #e7e8eb;
+	border-radius: 10px;
+	background: #f7f7f8;
+	color: #202735;
+	font-size: 14px;
+}
+.med-form-placeholder { color: #818a99; }
+.med-form-schedule { margin-bottom: 0; }
+.med-form-frequencies,
+.med-form-extra-frequencies,
+.med-form-times,
+.med-form-dates {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 7px;
+	margin-top: 7px;
+}
+.med-form-frequencies .med-form-frequency,
+.med-form-extra-frequencies .med-form-extra {
+	flex: 1;
+	min-width: 0;
+	min-height: 35px;
+	padding: 3px;
+	border: 1px solid #e7e8eb;
+	border-radius: 12px;
+	background: #f7f7f8;
+	color: #202735;
+	font-size: 13px;
+}
+.med-form-frequencies .med-form-selected,
+.med-form-extra-frequencies .med-form-selected {
+	background: #47a67e;
+	border-color: #47a67e;
+	color: #fff;
+	font-weight: 650;
+}
+.med-form-extra-frequencies .med-form-extra {
+	flex: 0 1 33%;
+	min-height: 30px;
+}
+.med-form-section { margin-top: 13px; }
+.med-form-times { flex-wrap: wrap; }
+.med-form-chip,
+.med-form-add-time {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	min-height: 35px;
+	border-radius: 11px;
+	padding: 0 8px;
+	font-size: 13px;
+}
+.med-form-chip {
+	width: 34%;
+	min-width: 91px;
+	justify-content: space-between;
+	border: 1px solid #d9eae2;
+	background: #eef7f2;
+	color: #202735;
+}
+.med-form-time {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 6px;
+	min-height: 34px;
+}
+.med-form-chip .med-form-remove {
+	min-height: 34px;
+	margin-left: 6px;
+	padding: 0 2px;
+}
+.med-form-add-time {
+	gap: 4px;
+	border: 1px dashed #9bcbb8;
+	color: #278a65;
+}
+.med-form-date {
+	margin-top: 0;
+	gap: 5px;
+	padding: 0 6px;
+	justify-content: center;
+	min-height: 37px;
+	font-size: 13px;
+}
+.med-form-dash { color: #6c7580; }
+.med-form-reminder {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 14px;
+}
+.med-form-support {
+	color: #747e8d;
+	font-size: 12px;
+	margin-top: 3px;
+}
+.med-form-switch { transform: scale(.85); transform-origin: right center; }
+.med-form-remark { margin-top: 10px; }
+.med-form-remark-input {
+	display: block;
+	width: 100%;
+	height: 64px;
+	padding-top: 8px;
+}
+.med-form-caution {
+	position: relative;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 7px;
+	min-height: 49px;
+	margin-top: 12px;
+	padding: 8px 92px 8px 9px;
+	border-radius: 10px;
+	background: #fbf6e8;
+}
+.med-form-warning-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 19px;
+	height: 19px;
+	flex-shrink: 0;
+	border-radius: 50%;
+	background: #f1ad32;
+	color: #fff;
+	font-size: 13px;
+	font-weight: 700;
+}
+.med-form-caution-text { color: #696f75; font-size: 11px; line-height: 1.4; }
+.med-form-art {
+	position: absolute;
+	right: 5px;
+	bottom: 1px;
+	width: 92px;
+	height: 45px;
+}
+.m-button.med-form-save {
+	min-height: 46px;
+	margin-top: 10px;
+	border-radius: 25px;
+	background: #47a67e;
+	border-color: #47a67e;
+	color: #fff;
+	font-size: 17px;
+}
+.deworm-form {
+	padding: 4px 14px 14px;
+	border-radius: 14px;
+	background: #fdfefd;
+}
+.deworm-field {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-height: 62px;
+	padding: 10px 0;
+	border-bottom: 1px solid #eceef0;
+}
+.deworm-label {
+	color: #1d2230;
+	font-size: 15px;
+	line-height: 1.4;
+	font-weight: 650;
+	flex-shrink: 0;
+}
+.deworm-types {
+	display: flex;
+	flex-direction: row;
+	justify-content: flex-end;
+	gap: 10px;
+	flex: 1;
+}
+.deworm-types .deworm-type {
+	width: 36%;
+	max-width: 80px;
+	min-height: 36px;
+	border-radius: 24px;
+	background: #f0f0f2;
+	color: #363b49;
+	font-size: 14px;
+}
+.deworm-types .deworm-type-selected {
+	background: #43a67d;
+	color: #fff;
+}
+.deworm-control {
+	width: 71%;
+	min-width: 0;
+}
+.deworm-input {
+	box-sizing: border-box;
+	min-height: 40px;
+	height: 40px;
+	padding: 0 12px;
+	border: 1px solid #ebedef;
+	border-radius: 10px;
+	background: #f7f7f8;
+	color: #1d2230;
+	font-size: 14px;
+}
+.deworm-picker {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: 5px;
+}
+.deworm-picker-value {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+.deworm-next {
+	height: auto;
+	padding-top: 6px;
+	padding-bottom: 6px;
+}
+.deworm-next .deworm-picker-value {
+	white-space: normal;
+}
+.deworm-change {
+	color: #279267;
+	flex-shrink: 0;
+}
+.deworm-placeholder {
+	color: #8a909c;
+}
+.deworm-support {
+	margin-top: 3px;
+	color: #777f8f;
+	font-size: 12px;
+}
+.deworm-switch {
+	transform: scale(0.84);
+	transform-origin: right center;
+}
+.deworm-remark {
+	padding-top: 11px;
+}
+.deworm-remark-input {
+	display: block;
+	margin-top: 7px;
+	width: 100%;
+	height: 77px;
+	padding-top: 9px;
+	line-height: 1.45;
+}
+.deworm-note {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 7px;
+	margin: 12px 2px 0;
+	color: #737b8a;
+	font-size: 12px;
+}
+.deworm-info {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	border: 1.5px solid #737b8a;
+	font-weight: 700;
+	font-size: 11px;
+	line-height: 1;
+}
+.m-button.deworm-save {
+	min-height: 52px;
+	margin-top: 20px;
+	border-radius: 14px;
+	background: #43a67d;
+	border-color: #43a67d;
+	color: #fff;
+	font-size: 16px;
+}
 .record-input {
 	margin-top: 14px;
 }
+.weight-pet {
+	background: transparent;
+	box-shadow: none;
+	padding: 0;
+	gap: 16px;
+}
+.weight-pet .m-avatar {
+	width: 94px;
+	height: 94px;
+	border-radius: 12px;
+}
+.weight-entry {
+	gap: 9px;
+	align-items: center;
+}
+.weight-last { margin-top: 7px; }
+.weight-units { gap: 4px; padding: 3px; border-radius: 10px; background: #f3f5f2; }
+.weight-units .m-plain { min-width: 36px; min-height: 41px; justify-content: center; padding: 5px; border-radius: 8px; }
+.weight-units .active { background: #48aa7b; color: #fff; }
 .weight-input {
-	height: 80px;
+	height: 64px;
 	font-size: 38px;
 	text-align: center;
 	color: #329e6b;
 	font-weight: 650;
 }
-.time-list {
-	display: flex;
-	flex-direction: row;
-	flex-wrap: wrap;
-	gap: 8px;
-}
-.time-chip {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	gap: 6px;
-	background: #eef7f0;
-	border-radius: 10px;
-	padding: 8px 10px;
-	font-size: 15px;
-}
-.time-chip .m-row {
-	gap: 6px;
-}
-.time-chip.add {
-	background: transparent;
-	border: 1px dashed #8cc7a4;
-	color: #329e6b;
-}
-.period-row {
-	gap: 8px;
-}
 .date-row {
 	gap: 8px;
-}
-.time-input {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	gap: 6px;
-	min-width: 100px;
-}
-.daily-grid {
-	display: grid;
-	grid-template-columns: repeat(3, 1fr);
-	gap: 8px;
-}
-.daily-item {
-	flex-direction: column;
-	gap: 6px;
-	height: 84px;
-	border-radius: 12px;
-	border: 1px solid #edf0ea;
-	background: #fafbf9;
-	font-size: 14px;
-}
-.daily-item.selected {
-	border-color: #48aa7b;
-	background: #eef7f0;
-	color: #329e6b;
-}
-.daily-symbol {
-	font-size: 28px;
 }
 .photo-grid {
 	display: flex;
@@ -740,14 +1563,7 @@ onLoad(async (opts) => {
 	gap: 4px;
 	border: 1px dashed #c9cfc8;
 }
-.done-bar {
-	gap: 8px;
-	background: #eef7f0;
-	border-radius: 22px;
-	padding: 10px 16px;
-	margin-bottom: 12px;
-	color: #329e6b;
-}
+
 .delete-btn {
 	margin-top: 10px;
 	color: #d9534f;

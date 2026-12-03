@@ -1,13 +1,23 @@
 <template>
 	<image
-		:src="'/static/maoyu/icons/' + name + '-' + color + '.svg'"
+		:src="src"
 		:style="{ width: size + 'px', height: size + 'px', flexShrink: 0 }"
 		mode="aspectFit"
 	/>
 </template>
 <script setup lang="ts">
-withDefaults(defineProps<{ name: string; color?: string; size?: number }>(), {
+import { asset } from "@/utils/assets";
+
+const props = withDefaults(defineProps<{ name: string; color?: string; size?: number }>(), {
 	color: "green",
 	size: 24
+});
+
+const tabbarIcons = ["home", "cat", "leaf", "user"];
+const src = computed(() => {
+	const { name, color } = props;
+	const filename = name + "-" + color + ".svg";
+	const isTabbarAsset = tabbarIcons.includes(name) && (color === "green" || color === "muted");
+	return isTabbarAsset ? "/static/tabbar/" + filename : asset("icons/" + filename);
 });
 </script>

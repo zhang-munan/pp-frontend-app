@@ -1,7 +1,14 @@
 <template>
-	<MPage :title="speciesName + '养护'" back
+	<MPage :title="speciesName + '养护'" layout="care-design-page" back
 		><view class="m-card hero"
-			><image class="hero-photo" :src="photo(plant)" mode="aspectFill" /><view class="m-grow"
+			><image
+				v-if="guidePhoto"
+				class="hero-photo"
+				:src="guidePhoto"
+				mode="aspectFill"
+				@error="photoFailed = true"
+			/><view v-else class="hero-photo hero-placeholder"><MIcon name="leaf" :size="36" /></view
+			><view class="m-grow"
 				><view class="m-heading">{{ speciesName }}</view
 				><view v-if="guide?.species?.scientificName" class="sci">{{
 					guide.species.scientificName
@@ -11,7 +18,9 @@
 				}}</view
 				><view v-if="guide?.species" class="m-choices"
 					><text class="tag">{{ LIGHT_NAMES[guide.species.light] || "散射光" }}</text
-					><text class="tag">{{ DIFFICULTY_NAMES[guide.species.difficulty] || "一般" }}</text></view
+					><text class="tag">{{
+						DIFFICULTY_NAMES[guide.species.difficulty] || "一般"
+					}}</text></view
 				><view v-if="guide?.aiReviewed" class="tag ai">AI 整理 · 人工审核</view></view
 			></view
 		>
@@ -27,7 +36,10 @@
 						: "通用养护要点，适合大多数室内绿植。"
 			}}</view
 			><view class="section-grid"
-				><view v-for="s in guide?.sections || []" :key="s.section" class="m-card section-card"
+				><view
+					v-for="s in guide?.sections || []"
+					:key="s.section"
+					class="m-card section-card"
 					><view class="m-row"
 						><view class="section-icon"
 							><MIcon :name="ICONS[s.section] || 'leaf'" :size="22" /></view
@@ -55,20 +67,33 @@ import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import { speciesGuide, LIGHT_NAMES, DIFFICULTY_NAMES, type SpeciesGuide } from "@/api/plant";
-import { useMaoyu, photo, open } from "@/composables/maoyu";
+import { useMaoyu, asset, photo, open } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
+import { plantGuidePhoto } from "@/utils/plant-guide-photo";
 const ICONS = ["sun", "water", "pill", "home", "leaf", "medical"];
 const { visiblePlants, refresh } = useMaoyu(),
 	id = ref(0),
+	speciesId = ref(0),
 	queryName = ref(""),
 	guide = ref<SpeciesGuide | null>(null),
 	loading = ref(false),
+	photoFailed = ref(false),
 	error = ref("");
 const plant = computed(() =>
-	id.value ? visiblePlants.value.find((p) => p.id === id.value) : queryName.value ? undefined : visiblePlants.value[0]
+	id.value
+		? visiblePlants.value.find((p) => p.id === id.value)
+		: queryName.value
+			? undefined
+			: visiblePlants.value[0]
 );
 const plantSpecies = computed(() => queryName.value || plant.value?.speciesName || "");
 const speciesName = computed(() => guide.value?.species?.name || plantSpecies.value || "绿植");
+const guidePhoto = computed(() => {
+	if (speciesId.value) return photoFailed.value ? "" : plantGuidePhoto(speciesName.value);
+	if (speciesName.value === "龟背竹") return asset("ui-audit/guide-monstera.webp");
+	if (plant.value?.avatar && !photoFailed.value) return photo(plant.value);
+	return photo({ speciesName: speciesName.value });
+});
 const season = computed(() => {
 	const s = guide.value?.species;
 	if (!s?.seasonAdjust) return "";
@@ -81,7 +106,7 @@ async function load() {
 	error.value = "";
 	try {
 		guide.value = await speciesGuide(
-			plant.value && plant.value.id > 0 ? plant.value.speciesId : undefined,
+			speciesId.value || (plant.value && plant.value.id > 0 ? plant.value.speciesId : undefined),
 			plantSpecies.value || undefined
 		);
 	} catch (e) {
@@ -92,8 +117,9 @@ async function load() {
 }
 onLoad(async (opts) => {
 	id.value = Number(opts?.id || 0);
+	speciesId.value = Number(opts?.speciesId || 0);
 	queryName.value = opts?.name ? decodeURIComponent(opts.name) : "";
-	await refresh();
+	if (!speciesId.value) await refresh();
 	await load();
 });
 </script>
@@ -101,14 +127,23 @@ onLoad(async (opts) => {
 .hero {
 	display: flex;
 	flex-direction: row;
-	gap: 14px;
-	padding: 10px;
+	gap: 12px;
+	align-items: center;
+	padding: 0 12px 0 0;
+	border-radius: 14px;
+	overflow: hidden;
 }
 .hero-photo {
-	width: 45%;
-	height: 210px;
+	width: 49%;
+	height: 212px;
 	border-radius: 14px;
 	flex-shrink: 0;
+}
+.hero-placeholder {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #edf5ee;
 }
 .sci {
 	font-size: 12px;
@@ -117,8 +152,8 @@ onLoad(async (opts) => {
 	margin: 2px 0 8px;
 }
 .hero-copy {
-	font-size: 13px;
-	line-height: 1.7;
+	font-size: 12px;
+	line-height: 1.6;
 	margin-bottom: 8px;
 }
 .tag {

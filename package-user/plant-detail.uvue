@@ -1,42 +1,64 @@
 <template>
-	<MPage title="植物档案" back
-		><template v-if="plant"
-			><view v-if="plant.id < 0" class="m-demo">示例档案 · 登录后添加自己的植物</view
-			><view class="m-card plant-overview"
-				><view class="m-row"
-					><image
-						class="detail-photo m-photo"
-						:src="photo(plant)"
+	<MPage title="植物档案" back layout="plant-detail-page">
+		<template #nav-extra>
+			<view v-if="plant && plant.id < 0" class="m-demo">示例档案 · 登录后添加自己的植物</view>
+		</template>
+		<template v-if="plant">
+			<view class="m-card plant-overview">
+				<view class="overview-body">
+					<image
+						class="detail-photo"
+						:src="
+							plant.avatar && !photoFailed
+								? photo(plant)
+								: profileAsset('detail-photo')
+						"
 						mode="aspectFill"
-					/><view class="m-grow"
-						><view class="detail-name">{{ plant.name }}</view
-						><view v-if="plant.status" class="status-badge">{{ PLANT_STATUS_NAMES[plant.status] }}</view
-						><view class="m-sub">{{ plant.speciesName || "绿植" }}</view
-						><view class="m-sub m-section">{{ LOCATION_NAMES[plant.location] }}</view
-						><view class="m-sub">{{
-							plant.arriveDate
-								? "到家 " +
-									Math.max(0, -(daysFromToday(plant.arriveDate) || 0)) +
-									" 天"
-								: "和绿植一起，把日子过得更好"
-						}}</view></view
-					></view
-				><button class="m-button outline full" @tap="open('plant-form', 'id=' + plant.id)">
-					<MIcon name="edit" :size="18" />编辑档案
-				</button></view
-			>
-			<view class="m-card m-row"
-				><view class="care-icon"><MIcon name="water" :size="28" /></view
-				><view class="m-grow"
-					><view class="m-name">{{ waterText(plant) }}</view
-					><view class="m-sub">{{
-						plant.fertilizeCycleDays > 0 && plant.nextFertilizeDate && !plant.status
-							? "下次施肥 " + plant.nextFertilizeDate.slice(0, 10)
-							: "先看看土壤，再决定是否浇水"
-					}}</view></view
-				><button
+						@error="photoFailed = true"
+					/>
+					<view class="plant-identity">
+						<text class="detail-name">{{ plant.name }}</text>
+						<text v-if="plant.status" class="status-badge">{{
+							PLANT_STATUS_NAMES[plant.status]
+						}}</text>
+						<text class="detail-species">{{ plant.speciesName || "绿植" }}</text>
+						<view class="identity-line"
+							><MIcon name="leaf" :size="16" /><text>{{
+								LOCATION_NAMES[plant.location] || "未设置位置"
+							}}</text></view
+						>
+						<view class="identity-line"
+							><MIcon name="calendar" :size="15" /><text>{{
+								plant.arriveDate
+									? "到家 " +
+										Math.max(0, -(daysFromToday(plant.arriveDate) || 0)) +
+										" 天"
+									: "到家日未设置"
+							}}</text></view
+						>
+						<image
+							class="detail-message"
+							:src="profileAsset('detail-message')"
+							mode="aspectFit"
+						/>
+					</view>
+				</view>
+				<button
+					class="m-button outline edit-profile"
+					@tap="open('plant-form', 'id=' + plant.id)"
+				>
+					<MIcon name="edit" :size="17" /><text>编辑档案</text>
+				</button>
+			</view>
+			<view class="m-card water-card">
+				<image class="water-art" :src="profileAsset('water')" mode="aspectFit" />
+				<view class="water-copy"
+					><text class="water-title">{{ waterText(plant) }}</text
+					><text class="card-subtitle">{{ careHint }}</text></view
+				>
+				<button
 					v-if="!plant.status"
-					class="m-button small"
+					class="m-button water-button"
 					:disabled="pending.includes(plant.id)"
 					@tap="
 						plant.lastWaterDate?.slice(0, 10) === dateKey()
@@ -44,91 +66,135 @@
 							: waterPlants([plant])
 					"
 				>
-					{{ plant.lastWaterDate?.slice(0, 10) === dateKey() ? "撤销" : "浇过了" }}
-				</button></view
-			>
-			<view v-if="!plant.status" class="quick m-row"
-				><button
-					v-for="t in [1, 2, 3, 5]"
-					:key="t"
-					class="m-plain quick-item"
-					@tap="record(t)"
-				>
-					<view class="care-icon"
-						><MIcon
-							:name="t === 3 ? 'camera' : t === 5 ? 'sun' : t === 2 ? 'home' : 'leaf'"
-							:color="t === 1 || t === 5 ? 'amber' : 'green'"
-							:size="22" /></view
-					><text>{{ t === 3 ? "拍照" : CARE_TYPE_NAMES[t] }}</text>
-				</button></view
-			>
-			<view class="detail-grid"
-				><button
+					{{
+						pending.includes(plant.id)
+							? "处理中"
+							: plant.lastWaterDate?.slice(0, 10) === dateKey()
+								? "撤销"
+								: "浇过了"
+					}}
+				</button>
+			</view>
+			<view class="detail-grid">
+				<button
 					class="m-card m-plain shortcut"
 					@tap="open('plant-guide', 'id=' + plant.id)"
 				>
-					<MIcon name="book" :size="28" /><view
-						><view class="m-name">养护攻略</view
-						><view class="m-sub">新手也能养好</view></view
-					></button
-				><button class="m-card m-plain shortcut" @tap="open('plant-growth', 'plantId=' + plant.id)">
-					<MIcon name="chart" color="amber" :size="28" /><view
-						><view class="m-name">生长记录</view
-						><view class="m-sub">照片与高度对比</view></view
-					></button
-				><button class="m-card m-plain shortcut" @tap="openCalendar">
-					<MIcon name="calendar" :size="28" /><view
-						><view class="m-name">养护日历</view
-						><view class="m-sub">不错过每一次照顾</view></view
-					></button
-				><button
+					<image class="shortcut-art" :src="profileAsset('book')" /><view
+						class="shortcut-copy"
+						><text class="shortcut-title">养护攻略</text
+						><text class="card-subtitle">新手也能养好</text></view
+					><view class="small-chevron" />
+				</button>
+				<button
 					class="m-card m-plain shortcut"
-					@tap="open('plant-form', 'id=' + plant.id)"
+					@tap="open('plant-growth', 'plantId=' + plant.id)"
 				>
-					<MIcon name="bell" color="amber" :size="28" /><view
-						><view class="m-name">提醒设置</view
-						><view class="m-sub">每 {{ plant.waterCycleDays }} 天浇水</view></view
-					>
-				</button></view
-			>
-			<view class="m-card"
-				><view class="m-between"
-					><view class="m-heading">{{ showAll ? "养护时间线" : "最近记录" }}</view
-					><button class="m-plain m-link" @tap="showAll = !showAll">
-						{{ showAll ? "收起" : "全部记录" }} ›
-					</button></view
-				><view v-if="error" class="m-error-text">{{ error }}</view
-				><view
-					class="timeline m-row"
-					v-for="r in showAll ? timeline : timeline.slice(0, 3)"
+					<image class="shortcut-art" :src="profileAsset('growth')" /><view
+						class="shortcut-copy"
+						><text class="shortcut-title">生长记录</text
+						><text class="card-subtitle">记录每一份变化</text></view
+					><view class="small-chevron" />
+				</button>
+				<button class="m-card m-plain shortcut" @tap="openCalendar">
+					<image class="shortcut-art" :src="profileAsset('calendar')" /><view
+						class="shortcut-copy"
+						><text class="shortcut-title">养护日历</text
+						><text class="card-subtitle">不错过每一次照顾</text></view
+					><view class="small-chevron" />
+				</button>
+				<button class="m-card m-plain shortcut" @tap="open('plant-water-settings', 'plantId=' + plant.id)">
+					<image class="shortcut-art" :src="profileAsset('bell')" /><view
+						class="shortcut-copy"
+						><text class="shortcut-title">提醒设置</text
+						><text class="card-subtitle">浇水周期与提醒时间</text></view
+					><view class="small-chevron" />
+				</button>
+			</view>
+			<view class="m-card recent-card">
+				<view class="m-between recent-header"
+					><text class="section-title">{{ showAll ? "养护时间线" : "最近记录" }}</text
+					><button class="m-plain all-records" @tap="showAll = !showAll">
+						<text>{{ showAll ? "收起" : "全部记录" }}</text
+						><view class="small-chevron" /></button
+				></view>
+				<view v-if="error" class="m-error-text">{{ error }}</view>
+				<view
+					v-for="r in showAll ? timeline : timeline.slice(0, 2)"
 					:key="r.id"
+					class="record-row"
+					@tap="openRecord(r)"
 					@longpress="removeRecord(r)"
-					><view class="care-icon"
+				>
+					<image
+						v-if="r.type <= 1"
+						class="record-icon"
+						:src="profileAsset(r.type === 0 ? 'record-water' : 'record-fertilize')"
+					/>
+					<view v-else class="record-icon other-record"
 						><MIcon
-							:name="r.type === 0 ? 'water' : r.type === 3 ? 'camera' : r.type === 5 ? 'sun' : 'leaf'"
-					/></view
-					><view class="m-grow"
-						><view class="m-between"
-							><text
-								>{{ CARE_TYPE_NAMES[r.type] }}{{ r.milestone && r.milestone !== CARE_TYPE_NAMES[r.type] ? " · " + r.milestone : ""
-								}}{{ r.height ? " · " + r.height + "cm" : "" }}</text
-							><text class="m-sub">{{ r.occurDate }}</text></view
-						><view class="m-sub">{{ r.remark || "记下一次用心的照顾" }}</view></view
-					><image v-if="r.photo" class="record-photo" :src="r.photo" mode="aspectFill"
-				/></view
-				><view v-if="!timeline.length" class="m-note">还没有养护记录</view
-				><view v-else-if="showAll" class="m-note">长按记录可删除</view></view
+							:name="
+								r.type === 3
+									? 'camera'
+									: r.type === 5
+										? 'sun'
+										: r.type === 2
+											? 'home'
+											: 'leaf'
+							"
+							:size="20"
+					/></view>
+					<text class="record-date">{{ recordDate(r.occurDate) }}</text>
+					<view class="record-copy"
+						><text class="record-title"
+							>{{ CARE_TYPE_NAMES[r.type]
+							}}{{
+								r.milestone && r.milestone !== CARE_TYPE_NAMES[r.type]
+									? " · " + r.milestone
+									: ""
+							}}{{ r.height ? " · " + r.height + "cm" : "" }}</text
+						><text class="card-subtitle record-remark">{{
+							r.remark || "记下一次用心的照顾"
+						}}</text></view
+					>
+					<image
+						v-if="r.photo"
+						class="record-photo"
+						:src="r.photo"
+						mode="aspectFill"
+					/><view class="small-chevron" />
+				</view>
+				<view v-if="!timeline.length && !error" class="empty-records"
+					>还没有养护记录，记下第一次照顾吧</view
+				>
+				<button
+					v-if="!plant.status && (showAll || !timeline.length)"
+					class="m-plain add-care"
+					@tap="chooseCare"
+				>
+					<MIcon name="plus" :size="15" />记录养护
+				</button>
+				<view v-if="showAll && timeline.length" class="record-tip">长按记录可删除</view>
+			</view>
+			<button
+				class="m-card m-plain assistant-card"
+				@tap="open('ask', 'mode=diagnose&plantId=' + plant.id)"
 			>
-			<button class="m-banner m-plain" @tap="open('ask', 'mode=diagnose&plantId=' + plant.id)">
-				<MIcon name="chat" :size="30" /><view class="m-grow">智慧助手</view
-				><text>去提问 ›</text>
-			</button></template
-		><view v-else class="m-card m-empty">{{ error || "正在查找植物档案…" }}</view
-		><view v-if="undoMessage" class="m-undo"
+				<image class="assistant-art" :src="profileAsset('assistant')" /><view
+					class="assistant-copy"
+					><text class="shortcut-title">智慧助手</text
+					><text class="card-subtitle">有任何植物养护问题，随时问我吧~</text></view
+				><view class="ask-button"
+					><text>去提问</text><view class="small-chevron green-chevron"
+				/></view>
+			</button>
+		</template>
+		<view v-else class="m-card m-empty">{{ error || "正在查找植物档案…" }}</view>
+		<view v-if="undoMessage" class="m-undo"
 			><text>{{ undoMessage }}</text
 			><button class="m-plain" @tap="undo">撤销</button></view
-		></MPage
-	>
+		>
+	</MPage>
 </template>
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
@@ -145,6 +211,7 @@ import {
 } from "@/api/plant";
 import {
 	useMaoyu,
+	asset,
 	photo,
 	open,
 	waterText,
@@ -157,8 +224,56 @@ const { visiblePlants, refresh, waterPlants, pending, undo, undoMessage } = useM
 	id = ref(0),
 	timeline = ref<PlantCare[]>([]),
 	error = ref(""),
-	showAll = ref(false);
+	showAll = ref(false),
+	photoFailed = ref(false);
 const plant = computed(() => visiblePlants.value.find((p) => p.id === id.value));
+const profileAsset = (name: string) => asset("plant-profile/" + name + ".webp");
+const careHint = computed(() => {
+	const p = plant.value;
+	if (!p) return "";
+	if (p.status) return "养护记录会保留，提醒已停止";
+	if (p.lastWaterDate?.slice(0, 10) === dateKey()) return "今天的浇水已记录，陪它慢慢长大吧~";
+	if (p.nextWaterDate && (daysFromToday(p.nextWaterDate) || 0) <= 0)
+		return "土壤可能有点干了，给" + p.name + "喝点水吧~";
+	return p.nextWaterDate
+		? "下次浇水 " + p.nextWaterDate.slice(0, 10) + "，先看看土壤干湿吧"
+		: "先看看土壤，再决定是否浇水";
+});
+function recordDate(value: string) {
+	const parts = value.slice(0, 10).split("-");
+	return parts.length === 3 ? Number(parts[1]) + "月" + Number(parts[2]) + "日" : value;
+}
+function chooseCare() {
+	if (!requireLogin() || plant.value?.status) return;
+	const types = [1, 2, 3, 5, 4];
+	uni.showActionSheet({
+		itemList: types.map((t) => CARE_TYPE_NAMES[t]),
+		success: (r) => record(types[r.tapIndex])
+	});
+}
+function openRecord(r: PlantCare) {
+	if (r.photo) {
+		uni.previewImage({ urls: [r.photo] });
+		return;
+	}
+	uni.showModal({
+		title: CARE_TYPE_NAMES[r.type] + " · " + r.occurDate.slice(0, 10),
+		content: [
+			r.milestone,
+			r.height ? "高度 " + r.height + "cm" : "",
+			r.remark || "记下一次用心的照顾"
+		]
+			.filter(Boolean)
+			.join("\n"),
+		showCancel: false
+	});
+}
+watch(
+	() => plant.value?.avatar,
+	() => {
+		photoFailed.value = false;
+	}
+);
 function record(type: number) {
 	if (!requireLogin()) return;
 	open("plant-care-form", `plantId=${id.value}&type=${type}`);
@@ -192,6 +307,7 @@ async function loadTimeline() {
 	}
 	try {
 		timeline.value = (await careTimeline(id.value)) || [];
+		error.value = "";
 	} catch (e) {
 		error.value = errorMessage(e);
 	}
@@ -219,84 +335,307 @@ onShow(async () => {
 });
 </script>
 <style scoped>
+.m-card {
+	border-radius: 14px;
+	box-shadow: none;
+	margin-bottom: 11px;
+}
 .plant-overview {
-	padding: 10px;
+	padding: 8px 8px 9px;
+}
+.overview-body {
+	display: flex;
+	flex-direction: row;
+	gap: 16px;
 }
 .detail-photo {
-	width: 61%;
-	height: 188px;
+	width: 62.6%;
+	height: 190px;
+	border-radius: 11px;
+	flex-shrink: 0;
+}
+.plant-identity {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+	padding-top: 8px;
+	position: relative;
 }
 .detail-name {
-	font-size: 24px;
+	color: #171e2a;
+	font-size: 22px;
 	font-weight: 650;
+	line-height: 1.3;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
-.plant-overview .m-button {
-	margin-top: 10px;
-	border-radius: 12px;
-	min-height: 38px;
+.detail-species {
+	font-size: 15px;
+	color: #777a7b;
+	margin-top: 4px;
 }
-.care-icon {
-	width: 44px;
-	height: 44px;
-	border-radius: 50%;
-	background: #eef8f1;
+.identity-line {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	justify-content: center;
+	gap: 5px;
+	margin-top: 8px;
+	font-size: 13px;
+	color: #777a7b;
+	white-space: nowrap;
+}
+.detail-message {
+	position: absolute;
+	right: 0;
+	bottom: -1px;
+	width: 116px;
+	height: 60px;
+}
+.edit-profile {
+	margin-top: 9px;
+	width: 100%;
+	min-height: 35px;
+	height: 35px;
+	border-radius: 11px;
+	border-color: #9bd1b7;
+	background: #f6faf7;
+	padding: 0;
+	gap: 7px;
+	color: #3e9e79;
+	font-size: 15px;
+}
+.water-card {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	padding: 10px;
+	gap: 10px;
+	min-height: 71px;
+}
+.water-art {
+	width: 51px;
+	height: 51px;
 	flex-shrink: 0;
+}
+.water-copy {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-width: 0;
+}
+.water-title {
+	font-size: 17px;
+	font-weight: 650;
+	color: #1d2533;
+	line-height: 1.4;
+}
+.card-subtitle {
+	display: block;
+	font-size: 11px;
+	color: #9295a1;
+	line-height: 1.5;
+	margin-top: 3px;
+}
+.water-copy .card-subtitle {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.water-button {
+	flex-shrink: 0;
+	width: 85px;
+	min-height: 38px;
+	height: 38px;
+	padding: 0;
+	font-size: 16px;
+	background: #46a47d;
 }
 .detail-grid {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
-	gap: 10px;
-	margin-bottom: 12px;
+	gap: 9px 8px;
+	margin-bottom: 11px;
 }
 .shortcut {
-	gap: 10px;
-	text-align: left;
+	background: #fff;
+	border-radius: 14px;
 	margin: 0;
-	padding: 13px 10px;
+	padding: 9px 10px;
+	height: 62px;
+	gap: 9px;
 	justify-content: flex-start;
+	text-align: left;
 }
-.shortcut .m-name {
-	font-size: 14px;
-}
-.shortcut .m-sub {
-	font-size: 10px;
-}
-.timeline {
-	padding: 12px 0;
-	border-bottom: 1px solid #edf0ea;
-}
-.timeline:last-child {
-	border: 0;
-}
-.record-photo {
-	width: 48px;
-	height: 48px;
-	border-radius: 8px;
+.shortcut-art {
+	width: 43px;
+	height: 43px;
 	flex-shrink: 0;
 }
+.shortcut-copy {
+	flex: 1;
+	min-width: 0;
+}
+.shortcut-title {
+	display: block;
+	color: #1d2533;
+	font-size: 15px;
+	font-weight: 650;
+	line-height: 1.4;
+}
+.shortcut .card-subtitle {
+	font-size: 10px;
+	white-space: nowrap;
+}
+.small-chevron {
+	width: 6px;
+	height: 6px;
+	border-top: 1.3px solid #999da6;
+	border-right: 1.3px solid #999da6;
+	transform: rotate(45deg);
+	flex-shrink: 0;
+}
+.recent-card {
+	padding: 11px 12px 3px;
+	min-height: 145px;
+}
+.recent-header {
+	margin-bottom: 2px;
+}
+.section-title {
+	font-size: 17px;
+	font-weight: 650;
+	color: #1d2533;
+}
+.all-records {
+	font-size: 12px;
+	color: #9598a2;
+	min-height: 25px;
+	gap: 6px;
+}
+.record-row {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 10px;
+	min-height: 55px;
+	padding: 8px 0;
+	border-bottom: 1px solid #f0f1f2;
+}
+.record-row:last-of-type {
+	border-bottom: 0;
+}
+.record-icon {
+	width: 36px;
+	height: 36px;
+	flex-shrink: 0;
+	border-radius: 50%;
+}
+.other-record {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	background: #eef7f2;
+}
+.record-date {
+	width: 54px;
+	flex-shrink: 0;
+	color: #202733;
+	font-size: 14px;
+}
+.record-copy {
+	flex: 1;
+	min-width: 0;
+}
+.record-title {
+	display: block;
+	color: #202733;
+	font-size: 14px;
+}
+.record-remark {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	margin-top: 1px;
+}
+.record-photo {
+	width: 33px;
+	height: 33px;
+	border-radius: 6px;
+	flex-shrink: 0;
+}
+.empty-records {
+	padding: 20px 0 8px;
+	color: #969aa2;
+	font-size: 12px;
+	text-align: center;
+}
+.add-care {
+	color: #429e78;
+	font-size: 12px;
+	min-height: 31px;
+	gap: 4px;
+	margin: 0 auto;
+}
+.record-tip {
+	text-align: center;
+	font-size: 10px;
+	color: #989da0;
+	padding: 5px 0;
+}
+.assistant-card {
+	background: #fff;
+	border-radius: 14px;
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	min-height: 72px;
+	padding: 9px 10px;
+	text-align: left;
+	margin-bottom: 0;
+}
+.assistant-art {
+	width: 57px;
+	height: 57px;
+	flex-shrink: 0;
+}
+.assistant-copy {
+	flex: 1;
+	min-width: 0;
+}
+.assistant-copy .card-subtitle {
+	font-size: 10px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.ask-button {
+	display: flex;
+	flex-direction: row;
+	gap: 9px;
+	align-items: center;
+	justify-content: center;
+	border-radius: 20px;
+	min-width: 76px;
+	height: 33px;
+	background: #edf7f3;
+	color: #3e9c7e;
+	font-size: 13px;
+	font-weight: 600;
+}
+.green-chevron {
+	border-color: #3e9c7e;
+}
 .status-badge {
-	display: inline-block;
-	font-size: 11px;
-	padding: 2px 8px;
-	border-radius: 10px;
+	align-self: flex-start;
+	font-size: 10px;
+	padding: 1px 5px;
+	border-radius: 7px;
 	background: #f3f1ec;
 	color: #88918a;
-	margin: 2px 0;
-}
-.quick {
-	justify-content: space-between;
-	margin-bottom: 12px;
-}
-.quick-item {
-	flex: 1;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: 4px;
-	font-size: 12px;
 }
 </style>

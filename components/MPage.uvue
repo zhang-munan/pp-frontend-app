@@ -1,17 +1,43 @@
 <template>
-	<view class="m-page" :class="'theme-' + theme" :style="{ '--head-height': headHeight + 'px' }"
-		><view class="m-header" :class="{ secondary: back }"
-			><button v-if="back" class="m-back m-plain" aria-label="返回" @tap="goBack">
-				<MIcon name="back" color="muted" :size="25" /></button
-			><text class="m-title">{{ title }}</text></view
-		><slot
-	/></view>
+	<view
+		class="m-page"
+		:class="[
+			'theme-' + theme,
+			{ 'record-page': layout, 'display-large': display.font === 'large', 'm-fixed-nav': fixedNav },
+			layout,
+			'display-' + display.mode
+		]"
+		:style="{ '--head-height': headHeight + 'px' }"
+	>
+		<view class="m-nav page-nav">
+			<view class="m-header" :class="{ secondary: back }">
+				<button v-if="back" class="m-back m-plain" aria-label="返回" @tap="goBack">
+					<view v-if="layout" class="record-back-arrow" />
+					<MIcon v-else name="back" color="muted" :size="25" />
+				</button>
+				<text class="m-title">{{ title }}</text>
+			</view>
+			<slot name="nav-extra" />
+		</view>
+		<slot />
+	</view>
 </template>
 <script setup lang="ts">
 import MIcon from "./MIcon.uvue";
+import { useDisplaySettings } from "@/utils/display-settings";
 import { currentTheme } from "@/utils/theme";
-withDefaults(defineProps<{ title: string; back?: boolean }>(), { back: false });
+const props = withDefaults(
+	defineProps<{
+		title: string;
+		back?: boolean;
+		layout?: string;
+		backAction?: () => boolean;
+		fixedNav?: boolean;
+	}>(),
+	{ back: false, layout: "", fixedNav: true }
+);
 const theme = currentTheme();
+const { display } = useDisplaySettings();
 let headHeight = 100;
 // Mini program capsule and device safe area determine the header reservation.
 const info = uni.getSystemInfoSync();
@@ -21,7 +47,173 @@ const capsule = uni.getMenuButtonBoundingClientRect();
 headHeight = Math.max(headHeight, capsule.bottom + 20);
 // #endif
 function goBack() {
+	if (props.backAction?.()) return;
 	if (getCurrentPages().length > 1) uni.navigateBack();
 	else uni.switchTab({ url: "/pages/index" });
 }
 </script>
+<style scoped>
+.m-page {
+	--page-gutter: 16px;
+}
+.m-fixed-nav .page-nav {
+	margin: 0 calc(0px - var(--page-gutter));
+	padding: 0 var(--page-gutter);
+}
+.m-page.record-page {
+	display: flex;
+	flex-direction: column;
+	--page-gutter: 14px;
+	padding: 0 var(--page-gutter) 30px;
+	padding-bottom: max(30px, env(safe-area-inset-bottom));
+	background: #f7f8f6;
+	color: #282c34;
+}
+.record-page .m-header {
+	flex-shrink: 0;
+	gap: 17px;
+	padding-top: 24px;
+}
+/* #ifdef H5 */
+.record-page .m-header {
+	height: 91px;
+}
+.daily-page .m-header {
+	height: 92px;
+	padding-top: 30px;
+}
+.timeline-page .m-header {
+	height: 91px;
+	padding-top: 25px;
+}
+.plant-tab-page .m-header {
+	height: 101px;
+	padding-top: 31px;
+}
+.mine-design-page .m-header {
+	height: 100px;
+	padding-top: 27px;
+}
+.care-design-page .m-header {
+	height: 99px;
+	padding-top: 28px;
+}
+.growth-design-page .m-header {
+	height: 50px;
+	padding-top: 0;
+}
+.plant-detail-page .m-header {
+	height: 95px;
+	padding-top: 24px;
+}
+.plant-form-page .m-header {
+	height: 102px;
+	padding-top: 31px;
+}
+.deworm-records-page .m-header {
+	height: 108px;
+	padding-top: 32px;
+}
+.deworm-form-page .m-header {
+	height: 94px;
+	padding-top: 30px;
+}
+.medication-page .m-header,
+.medication-form-page .m-header,
+.medical-page .m-header,
+.medical-form-page .m-header {
+	height: 95px;
+	padding-top: 32px;
+}
+/* #endif */
+.medication-page .m-header,
+.medication-form-page .m-header,
+.medical-page .m-header,
+.daily-page .m-header,
+.medical-form-page .m-header {
+	gap: 3px;
+}
+.m-page.medication-form-page,
+.m-page.medical-form-page,
+.m-page.daily-page {
+	padding-bottom: 16px;
+	padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.deworm-form-page .m-header {
+	gap: 8px;
+}
+.record-page .m-header .m-title {
+	font-size: 20px;
+	color: #282c34;
+}
+.m-page.mine-design-page,
+.m-page.care-design-page,
+.m-page.growth-design-page,
+.m-page.plant-detail-page,
+.m-page.plant-form-page {
+	padding: 0 var(--page-gutter) 26px;
+	padding-bottom: max(26px, env(safe-area-inset-bottom));
+	background: #f8f8f6;
+	color: #1d2533;
+}
+.mine-design-page .m-header,
+.care-design-page .m-header,
+.growth-design-page .m-header,
+.plant-detail-page .m-header,
+.plant-form-page .m-header {
+	gap: 3px;
+	max-width: 100%;
+}
+.plant-detail-page .m-header .m-title,
+.plant-form-page .m-header .m-title {
+	color: #1d2533;
+	font-size: 20px;
+}
+.m-page.mine-tab-page {
+	--page-gutter: 15px;
+	padding: 0 var(--page-gutter) calc(67px + env(safe-area-inset-bottom));
+}
+.mine-tab-page .m-header .m-title {
+	font-size: 24px;
+	color: #19362d;
+}
+.m-page.plant-tab-page {
+	--page-gutter: 16px;
+	padding: 0 var(--page-gutter) calc(76px + env(safe-area-inset-bottom));
+	background: #f8f8f6;
+	color: #171a23;
+}
+.plant-tab-page .m-header .m-title {
+	font-size: 24px;
+	color: #171a23;
+}
+.m-page.timeline-page {
+	--page-gutter: 13px;
+	background: #f8f8f6;
+	color: #192236;
+}
+.timeline-page .m-header {
+	max-width: 250px;
+	gap: 12px;
+}
+.timeline-page .m-header .m-title {
+	color: #192236;
+}
+.timeline-page .record-back-arrow {
+	border-color: #131925;
+	margin-left: 9px;
+}
+.m-page.deworm-form-page {
+	--page-gutter: 17px;
+	padding-bottom: 21px;
+	padding-bottom: max(21px, env(safe-area-inset-bottom));
+}
+.record-back-arrow {
+	width: 12px;
+	height: 12px;
+	border-left: 2px solid #282c34;
+	border-bottom: 2px solid #282c34;
+	transform: rotate(45deg);
+	margin-left: 5px;
+}
+</style>

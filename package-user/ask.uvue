@@ -1,129 +1,251 @@
 <template>
-	<MPage title="智慧助手" back>
-		<view v-if="limited" class="m-card m-empty limit"
-			><image class="limit-art" :src="asset('cat-leaves.png')" mode="aspectFit" /><view class="m-heading"
-				>今天的免费次数用完啦</view
-			><view class="m-sub">{{ limited }}</view
-			><view class="m-note">已有的咨询记录仍可随时查看</view
-			><button class="m-button full" @tap="open('membership')">了解 Plus</button
-			><button class="m-button full outline" @tap="back">明天再来</button
-			><button class="m-plain m-link" @tap="open('ai-history')">查看咨询记录 ›</button></view
-		>
-		<view v-else-if="failed" class="m-card m-empty"
-			><MIcon name="help" color="muted" :size="44" /><view class="m-heading">刚才没连上，稍后再试</view
-			><view class="m-sub">问题已保留，失败不扣次数。</view
-			><view class="failed-question m-row"
-				><MIcon name="leaf" :size="18" /><text class="m-grow">{{ question || "照片咨询" }}</text></view
-			><button class="m-button full" :disabled="sending" @tap="retry">重新发送</button
-			><button class="m-button full outline" @tap="open('ai-history')">返回查看记录</button></view
-		>
-		<template v-else
-			><template v-if="!messages.length"
-				><view class="assistant-welcome"
-					><view class="assistant-icon"><MIcon name="leaf" :size="32" /></view
-					><view class="welcome-bubble m-grow">你好呀，养宠种花的问题都可以问我～</view
-					><button class="m-plain m-link" @tap="open('ai-history')">记录 ›</button></view
-				><view class="assist-options"
-					><button class="assist-option m-plain warm" @tap="photoConsult">
-						<MIcon name="camera" color="amber" :size="34" /><view class="m-name">拍照问诊</view
-						><view class="m-sub">拍下宠物或植物，帮你分析原因</view></button
-					><button class="assist-option m-plain green" @tap="identify">
-						<MIcon name="leaf" :size="34" /><view class="m-name">识品种</view
-						><view class="m-sub">认识你的小伙伴，一键建档</view></button
-					><button class="assist-option m-plain blue" @tap="setMode(0, true)">
-						<MIcon name="chat" :size="34" /><view class="m-name">直接提问</view
-						><view class="m-sub">任何养宠种花的问题，都可以问我</view>
-					</button></view
-				><view class="m-heading m-section">大家都在问</view
-				><view class="quick-grid"
-					><button v-for="q in quicks" :key="q.text" class="m-plain quick" @tap="quickAsk(q)">
-						<MIcon :name="q.icon" :size="20" /><text>{{ q.text }}</text>
-					</button></view
-				><view v-if="currentPet" class="m-heading m-section">我的小伙伴</view
-				><view v-if="currentPet" class="m-card m-row"
-					><image class="m-avatar" :src="photo(currentPet, 'pet')" mode="aspectFill" /><view class="m-grow"
-						><view class="m-name">{{ currentPet.name }}</view
-						><view class="m-sub"
-							>{{ ageText(currentPet.birthday) }} · {{ guest ? "示例档案" : currentPet.breed }}</view
-						></view
-					><button class="m-plain m-green" @tap="open('archives')">查看档案 ›</button></view
-				></template
-			>
-			<view v-for="(m, i) in messages" :key="m.id ? 'm' + m.id : 'l' + i" class="chat-message" :class="m.role === 0 ? 'user' : 'assistant'"
-				><view class="bubble"
-					><image v-if="m.image" class="bubble-image" :src="m.image" mode="aspectFill" /><template
-						v-if="m.role === 1 && m.structured"
-						><view class="m-name">{{ structuredTitle(m) }}</view
-						><view class="m-sub">{{ structuredSummary(m) }}</view
-						><button class="m-plain m-link" @tap="open('ai-result', 'id=' + conversationId)">
-							查看{{ mode === 3 ? "识别" : "分析" }}结果 ›
-						</button></template
-					><text v-else>{{ m.content }}</text></view
-				></view
-			><view v-if="sending" class="m-note">正在认真想一想…</view
-			><view v-if="error" class="m-error-text">{{ error }}</view>
-			<view v-if="!conversationId" class="m-card setup"
-				><view class="m-choices"
-					><button
-						v-for="i in [0, 1, 2]"
-						:key="i"
-						class="m-choice"
-						:class="{ selected: mode === i }"
-						@tap="setMode(i)"
+	<MPage title="智慧助手" back layout="care-design-page">
+		<template v-if="limited">
+			<image class="limit-cover" :src="asset('ui-audit/quota-cover.webp')" mode="widthFix" />
+			<view class="m-card m-empty limit">
+				<image
+					class="limit-art"
+					:src="asset('ui-audit/quota-leaf.webp')"
+					mode="aspectFit"
+				/>
+				<view class="m-heading">今天的免费次数用完啦</view
+				><view class="m-sub">{{ limited }}</view>
+				<button class="m-button full" @tap="open('membership')">了解 Plus</button>
+				<button class="m-button full outline" @tap="back">明天再来</button>
+				<button class="m-plain m-link" @tap="open('ai-history')">查看咨询记录 ›</button>
+			</view>
+		</template>
+		<view v-else-if="failed && !messages.length" class="assistant-offline">
+			<image :src="asset('ui-audit/assistant-offline.webp')" mode="aspectFit" />
+			<view class="m-heading">刚才没连上，稍后再试</view>
+			<view class="m-sub">问题已保留，失败不扣次数。</view>
+			<view class="m-card m-row offline-question">
+				<MIcon name="leaf" :size="18" /><text>{{ question || "照片已准备好" }}</text>
+			</view>
+			<button class="m-button full" :disabled="sending" @tap="retry">重新发送</button>
+			<button class="m-button outline full" @tap="open('ai-history')">返回查看记录</button>
+			<button class="m-plain m-link" @tap="failed = false">修改问题</button>
+		</view>
+		<template v-else>
+			<template v-if="!messages.length">
+				<view class="assistant-welcome m-row">
+					<image class="welcome-icon" :src="art('ai-avatar')" mode="aspectFit" />
+					<view class="welcome-bubble m-grow">你好呀，养宠种花的问题都可以问我～</view>
+				</view>
+				<view class="assist-options">
+					<button class="assist-option m-plain warm" @tap="photoConsult">
+						<image class="assist-art" :src="art('ai-camera')" mode="aspectFit" />
+						<view class="option-title">拍照问诊</view
+						><view class="m-sub">拍下宠物或植物照片，AI 帮你分析问题</view>
+					</button>
+					<button class="assist-option m-plain green" @tap="identify">
+						<image class="assist-art" :src="art('ai-identify')" mode="aspectFit" />
+						<view class="option-title">识品种</view
+						><view class="m-sub">拍照识别宠物或植物的品种、名称和养护要点</view>
+					</button>
+					<button class="assist-option m-plain blue" @tap="setMode(0, true)">
+						<image class="assist-art" :src="art('ai-chat')" mode="aspectFit" />
+						<view class="option-title">直接提问</view
+						><view class="m-sub">任何养宠或种花的问题，都可以问我</view>
+					</button>
+				</view>
+				<view class="assistant-heading">大家都在问</view>
+				<view class="quick-grid">
+					<button
+						v-for="q in quicks"
+						:key="q.text"
+						class="m-plain quick"
+						@tap="quickAsk(q)"
 					>
-						{{ AI_MODE_NAMES[i] }}
-					</button></view
-				><view v-if="targets.length" class="m-sub target-label">关联档案（可选，回答会更贴合 TA）</view
-				><view v-if="targets.length" class="m-choices"
-					><button
-						v-for="t in targets"
-						:key="t.type + '-' + t.id"
-						class="m-choice"
-						:class="{ selected: target?.type === t.type && target?.id === t.id }"
-						@tap="toggleTarget(t)"
+						<MIcon
+							:name="q.icon"
+							:color="q.icon === 'cat' ? 'amber' : 'green'"
+							:size="20"
+						/>
+						<text class="m-grow">{{ q.text }}</text
+						><MIcon name="chevron" color="muted" :size="13" />
+					</button>
+				</view>
+				<view class="m-between companion-heading">
+					<text class="assistant-heading">我的小伙伴</text>
+					<button class="m-plain history-link" @tap="open('ai-history')">
+						<MIcon name="clock" :size="15" />历史记录
+					</button>
+				</view>
+				<view class="m-card m-row companion-card">
+					<image
+						v-if="companion"
+						:key="companion.type + '-' + companion.id"
+						class="companion-photo"
+						:src="companionPhoto"
+						mode="aspectFill"
+						@error="photoFailed = true"
+					/>
+					<view class="m-grow">
+						<view class="option-title">{{ companion?.name || "关联档案" }}</view>
+						<view class="m-sub">{{ companion?.sub || "选择一位小伙伴" }}</view>
+						<view v-if="companion && guest" class="m-sub">示例档案</view>
+					</view>
+					<button class="m-plain switch-companion" @tap="chooseTarget">
+						{{ companion ? "切换档案" : "选择档案" }}<MIcon name="chevron" :size="12" />
+					</button>
+				</view>
+				<view class="quota">
+					<MIcon :name="quota?.isPlus ? 'crown' : 'check'" :size="22" />
+					<view class="m-grow"
+						><view v-if="quota && !quota.isPlus"
+							>今日剩余
+							<text class="quota-number">{{ quota.ask.remaining }}</text> 次</view
+						><text v-else>{{ quotaText }}</text>
+						<view v-if="quota && !quota.isPlus" class="m-sub"
+							>品种识别剩余 {{ quota.identify.remaining }} 次</view
+						>
+					</view>
+					<image class="quota-art" :src="art('ai-quota')" mode="aspectFit" />
+				</view>
+			</template>
+
+			<template v-else>
+				<view class="m-card m-row chat-profile">
+					<image
+						v-if="companion"
+						class="chat-profile-photo"
+						:src="companionPhoto"
+						mode="aspectFill"
+						@error="photoFailed = true"
+					/>
+					<view class="m-grow chat-profile-copy"
+						><view class="option-title">{{ companion?.name || "养护咨询" }}</view
+						><view v-if="companion?.sub" class="m-sub">{{ companion.sub }}</view></view
 					>
-						{{ t.type === 1 ? "🐾" : "🌿" }} {{ t.name }}
-					</button></view
-				></view
+					<view class="profile-aside">
+						<button class="m-plain history-link" @tap="open('ai-history')">
+							<MIcon name="clock" :size="14" />历史记录<MIcon
+								name="chevron"
+								color="muted"
+								:size="11"
+							/>
+						</button>
+						<image class="profile-art" :src="art('ai-note')" mode="aspectFit" />
+					</view>
+				</view>
+				<view
+					v-for="(m, i) in messages"
+					:key="m.id ? 'm' + m.id : 'l' + i"
+					class="chat-message"
+					:class="m.role === 0 ? 'user' : 'assistant'"
+				>
+					<view v-if="m.role === 1" class="message-avatar"
+						><MIcon name="leaf" :size="21"
+					/></view>
+					<view class="message-body">
+						<view v-if="m.role === 1" class="message-byline">毛与叶 · 智慧助手</view>
+						<view class="bubble">
+							<image
+								v-if="m.image"
+								class="bubble-image"
+								:src="m.image"
+								mode="aspectFill"
+								@tap="preview(m.image)"
+							/>
+							<template v-if="m.role === 1 && m.structured">
+								<view class="option-title">{{ structuredTitle(m) }}</view>
+								<view>{{ structuredSummary(m) }}</view>
+								<view
+									v-for="(section, n) in analysisSections(m)"
+									:key="n"
+									class="m-row answer-section"
+								>
+									<view class="answer-icon"
+										><MIcon
+											:name="section.icon"
+											:color="section.color"
+											:size="19"
+									/></view>
+									<view class="m-grow"
+										><view class="answer-title">{{ section.title }}</view
+										><view class="m-sub">{{ section.content }}</view></view
+									>
+								</view>
+								<button
+									class="m-plain m-link result-link"
+									@tap="open('ai-result', 'id=' + conversationId)"
+								>
+									查看完整{{ mode === 3 ? "识别" : "分析" }}结果 ›
+								</button>
+							</template>
+							<text v-else>{{ m.content }}</text>
+						</view>
+					</view>
+					<view v-if="m.role === 0" class="message-avatar user-avatar"
+						><MIcon name="user" :size="17"
+					/></view>
+				</view>
+				<view class="m-row follow-actions">
+					<button class="m-button outline small" @tap="pickImage()">
+						<MIcon name="camera" :size="17" />补充照片
+					</button>
+					<button class="m-button outline small" @tap="focusComposer">
+						<MIcon name="file" :size="17" />补充症状
+					</button>
+				</view>
+			</template>
+
+			<view v-if="sending" class="m-note">正在认真想一想…</view>
+			<view v-if="failed" class="m-card failed-notice"
+				><view class="m-sub">刚才没连上，问题已保留，失败不扣次数。</view
+				><button class="m-plain m-link" :disabled="sending" @tap="retry">
+					重新发送
+				</button></view
 			>
-			<view class="m-banner quota"
-				><MIcon :name="quota?.isPlus ? 'crown' : 'chat'" :color="quota?.isPlus ? 'amber' : 'green'" /><view
-					class="m-grow"
-					>{{ quotaText }}</view
-				></view
-			>
-			<view v-if="localImage" class="pending-image m-row"
-				><image :src="localImage" mode="aspectFill" /><text class="m-grow m-sub">{{
+			<view v-if="error" class="m-error-text">{{ error }}</view>
+			<view v-if="localImage" class="pending-image m-row">
+				<image :src="localImage" mode="aspectFill" />
+				<text class="m-grow m-sub">{{
 					mode === 3 ? "将识别这张照片" : "照片会一起发送"
-				}}</text
-				><button class="m-plain" aria-label="移除照片" @tap="clearImage">
-					<MIcon name="close" color="muted" :size="18" /></button
-			></view>
-			<view class="composer"
-				><button class="m-plain" aria-label="添加照片" @tap="pickImage()">
-					<MIcon name="camera" color="muted" :size="22" /></button
-				><input
-					class="m-input"
+				}}</text>
+				<button class="m-plain" aria-label="移除照片" @tap="clearImage">
+					<MIcon name="close" color="muted" :size="18" />
+				</button>
+			</view>
+			<view class="composer" id="ask-composer">
+				<button
+					class="m-plain composer-camera"
+					:aria-label="conversationId ? '继续输入' : '添加照片'"
+					@tap="conversationId ? focusComposer() : pickImage()"
+				>
+					<MIcon :name="conversationId ? 'edit' : 'camera'" color="muted" :size="22" />
+				</button>
+				<input
+					class="composer-input"
 					:focus="focus"
 					v-model="question"
-					:placeholder="conversationId ? '继续追问…' : placeholder"
+					:placeholder="conversationId ? '有什么想问的？输入你的问题…' : placeholder"
 					maxlength="500"
 					confirm-type="send"
+					@blur="focus = false"
 					@confirm="send()"
-				/><button
-					class="m-button small"
+				/>
+				<button
+					class="m-plain send-button"
+					aria-label="发送"
 					:disabled="sending || (!question.trim() && !localImage)"
 					@tap="send()"
 				>
-					发送
-				</button></view
-			><view class="m-note">{{ disclaimer || "AI 建议仅供参考，不能替代专业诊疗" }}</view>
-			<button v-if="conversationId" class="m-plain m-link new-chat" @tap="reset">发起新咨询</button></template
-		>
+					<image class="send-icon" :src="asset('care-design/send.svg')" />
+				</button>
+			</view>
+			<view class="m-note assistant-disclaimer">{{
+				disclaimer || "ⓘ AI 建议仅供参考，不能替代专业诊疗"
+			}}</view>
+			<button v-if="conversationId" class="m-plain m-link new-chat" @tap="reset">
+				发起新咨询
+			</button>
+		</template>
 	</MPage>
 </template>
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, watch, nextTick } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import { upload } from "@/.cool";
@@ -132,10 +254,10 @@ import {
 	aiQuota,
 	aiDetail,
 	AI_MODES,
-	AI_MODE_NAMES,
 	type AiQuota,
 	type AiMessage,
 	type AiAnalysis,
+	type AiTarget,
 	type AiIdentify
 } from "@/api/ai";
 import { useMaoyu, photo, open, asset, ageText, requireLogin } from "@/composables/maoyu";
@@ -153,7 +275,10 @@ const { guest, currentPet, visiblePets, visiblePlants, refresh } = useMaoyu(),
 	limited = ref(""),
 	disclaimer = ref(""),
 	quota = ref<AiQuota | null>(null),
-	messages = ref<AiMessage[]>([]);
+	messages = ref<AiMessage[]>([]),
+	historyTarget = ref<AiTarget | null>(null),
+	photoFailed = ref(false);
+const art = (name: string) => asset("care-design/" + name + ".webp");
 const quicks = [
 	{ text: "猫咪吐了怎么办", icon: "cat", mode: 1 },
 	{ text: "多肉叶子发软", icon: "leaf", mode: 2 },
@@ -169,11 +294,96 @@ const placeholder = computed(
 			"可以补充拍摄位置等信息"
 		][mode.value]
 );
-const targets = computed(() => {
-	const pets = visiblePets.value.filter((p) => p.id > 0).map((p) => ({ type: 1, id: p.id, name: p.name }));
-	const plants = visiblePlants.value.filter((p) => p.id > 0).map((p) => ({ type: 2, id: p.id, name: p.name }));
-	return mode.value === 1 ? pets : mode.value === 2 ? plants : [...pets, ...plants];
+const targets = computed<AiTarget[]>(() => [
+	...visiblePets.value
+		.filter((p) => p.id > 0)
+		.map((p) => ({
+			type: 1,
+			id: p.id,
+			name: p.name,
+			avatar: photo(p, "pet"),
+			sub: [ageText(p.birthday), p.breed].filter(Boolean).join(" · ")
+		})),
+	...visiblePlants.value
+		.filter((p) => p.id > 0)
+		.map((p) => ({ type: 2, id: p.id, name: p.name, avatar: photo(p), sub: p.speciesName }))
+]);
+const companion = computed(() => {
+	if (conversationId.value) return historyTarget.value;
+	if (target.value)
+		return targets.value.find(
+			(t) => t.type === target.value?.type && t.id === target.value?.id
+		);
+	if (!guest.value && targets.value.length) {
+		return (
+			targets.value.find((t) => t.type === 1 && t.id === currentPet.value?.id) ||
+			targets.value[0]
+		);
+	}
+	const pet = currentPet.value;
+	return pet && guest.value
+		? { type: 1, id: pet.id, name: pet.name, avatar: photo(pet, "pet"), sub: pet.breed }
+		: null;
 });
+const companionPhoto = computed(() => {
+	const c = companion.value;
+	if (photoFailed.value)
+		return c?.type === 1 ? asset("cat-avatar.jpg") : asset("plant-profile/detail-photo.webp");
+	return photo(c, c?.type === 1 ? "pet" : "plant");
+});
+watch(
+	() => companion.value?.avatar,
+	() => {
+		photoFailed.value = false;
+	}
+);
+function chooseTarget() {
+	if (!requireLogin()) return;
+	if (!targets.value.length) {
+		open("archives");
+		return;
+	}
+	// Keep each action sheet within the platform limit of six choices.
+	selectTargetGroup(targets.value, 0);
+}
+function selectTargetGroup(group: AiTarget[], offset: number) {
+	const page = group.slice(offset, offset + 5);
+	const hasMore = offset + page.length < group.length;
+	uni.showActionSheet({
+		itemList: [
+			...page.map((t) => (t.type === 1 ? "宠物 · " : "植物 · ") + t.name),
+			...(hasMore ? ["更多档案"] : [])
+		],
+		success: (r) => {
+			const t = page[r.tapIndex];
+			if (!t) {
+				selectTargetGroup(group, offset + page.length);
+				return;
+			}
+			if (mode.value === 1 || mode.value === 2) setMode(t.type);
+			target.value = t;
+		}
+	});
+}
+function focusComposer() {
+	focus.value = true;
+	uni.pageScrollTo({ selector: "#ask-composer", duration: 120 });
+}
+function preview(url: string) {
+	uni.previewImage({ urls: [url] });
+}
+function analysisSections(m: AiMessage) {
+	if (mode.value === 3 || !m.structured) return [];
+	const analysis = m.structured as AiAnalysis;
+	return [
+		...(analysis.observe || []).map((x) => ({ ...x, icon: "search", color: "green" })),
+		...(analysis.steps || []).map((x) => ({
+			...x,
+			icon: "file",
+			color: analysis.urgency === 2 ? "amber" : "green"
+		}))
+	].slice(0, 3);
+}
 const quotaText = computed(() => {
 	if (guest.value) return "登录后开启养护咨询";
 	const q = quota.value;
@@ -190,19 +400,18 @@ function structuredSummary(m: AiMessage) {
 	const s: any = m.structured;
 	if (mode.value === 3) {
 		const id = s as AiIdentify;
-		return id.confident ? id.description || id.tips : "可能是：" + (id.candidates.map((c) => c.name).join("、") || id.name || "—");
+		return id.confident
+			? id.description || id.tips
+			: "可能是：" + (id.candidates.map((c) => c.name).join("、") || id.name || "—");
 	}
 	return (s as AiAnalysis).summary;
 }
 function setMode(i: number, withFocus = false) {
 	mode.value = i;
-	if (target.value && !targets.value.some((t) => t.type === target.value!.type && t.id === target.value!.id)) {
+	if (target.value && (i === 1 || i === 2) && target.value.type !== i) {
 		target.value = null;
 	}
-	if (withFocus) focus.value = true;
-}
-function toggleTarget(t: { type: number; id: number; name: string }) {
-	target.value = target.value?.type === t.type && target.value?.id === t.id ? null : t;
+	if (withFocus) focusComposer();
 }
 function pickImage(after?: () => void) {
 	uni.chooseImage({
@@ -247,7 +456,9 @@ function reset() {
 	messages.value = [];
 	disclaimer.value = "";
 	error.value = "";
+	failed.value = false;
 	setMode(0);
+	clearImage();
 }
 async function send(text = "") {
 	const value = (text || question.value).trim();
@@ -259,15 +470,22 @@ async function send(text = "") {
 	failed.value = false;
 	try {
 		if (localImage.value && !uploaded.value) {
-			uploaded.value = await upload(localImage.value, { prefixPath: "maoyu/ai" });
+			uploaded.value = await upload(localImage.value, { purpose: "ai" });
 		}
+		const linked =
+			!conversationId.value &&
+			companion.value?.id &&
+			companion.value.id > 0 &&
+			((mode.value !== 1 && mode.value !== 2) || companion.value.type === mode.value)
+				? companion.value
+				: null;
 		const res = await askAi({
 			conversationId: conversationId.value || undefined,
 			mode: AI_MODES[mode.value],
 			question: value || undefined,
 			image: uploaded.value || undefined,
-			targetType: conversationId.value ? undefined : target.value?.type,
-			targetId: conversationId.value ? undefined : target.value?.id
+			targetType: linked?.type,
+			targetId: linked?.id
 		});
 		messages.value.push(
 			{
@@ -279,13 +497,18 @@ async function send(text = "") {
 			},
 			res.message
 		);
+		if (!conversationId.value) historyTarget.value = linked;
 		conversationId.value = res.conversationId;
 		mode.value = res.mode;
 		quota.value = res.quota;
 		disclaimer.value = res.disclaimer;
 		question.value = "";
 		clearImage();
-		if (res.message.structured) open("ai-result", "id=" + res.conversationId);
+		if (res.mode === 3 && res.message.structured) open("ai-result", "id=" + res.conversationId);
+		else {
+			await nextTick();
+			uni.pageScrollTo({ selector: "#ask-composer", duration: 150 });
+		}
 	} catch (e: any) {
 		if (e?.code === 2001) limited.value = e.message || "明天会恢复免费次数";
 		else if (e?.code && !/保留|不可用|未配置/.test(e.message || "")) error.value = e.message;
@@ -313,6 +536,7 @@ async function loadConversation(id: number) {
 		mode.value = d.conversation.mode;
 		disclaimer.value = d.disclaimer;
 		messages.value = d.messages;
+		historyTarget.value = d.target ?? null;
 	} catch (e: any) {
 		error.value = e?.message || "咨询记录加载失败";
 	}
@@ -321,85 +545,151 @@ onLoad(async (opts) => {
 	await refresh();
 	const m = AI_MODES.indexOf(opts?.mode || "");
 	if (m >= 0) setMode(m);
-	if (opts?.petId) target.value = targets.value.find((t) => t.type === 1 && t.id === Number(opts.petId)) || null;
-	if (opts?.plantId) target.value = targets.value.find((t) => t.type === 2 && t.id === Number(opts.plantId)) || null;
+	if (opts?.petId)
+		target.value =
+			targets.value.find((t) => t.type === 1 && t.id === Number(opts.petId)) || null;
+	if (opts?.plantId)
+		target.value =
+			targets.value.find((t) => t.type === 2 && t.id === Number(opts.plantId)) || null;
 	if (opts?.id && !guest.value) await loadConversation(Number(opts.id));
+	if (!quota.value) await loadQuota();
 	if (opts?.question) question.value = decodeURIComponent(opts.question);
 });
 onShow(loadQuota);
 </script>
 <style scoped>
 .assistant-welcome {
-	display: flex;
-	flex-direction: row;
-	gap: 14px;
-	align-items: center;
-	margin: 10px 0 18px;
+	gap: 13px;
+	margin: 3px 0 15px;
 }
-.assistant-icon {
-	width: 58px;
-	height: 58px;
-	background: #e8f5ed;
-	border-radius: 50%;
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: center;
+.welcome-icon {
+	width: 65px;
+	height: 65px;
 	flex-shrink: 0;
 }
 .welcome-bubble {
-	padding: 15px;
-	background: #eaf5ee;
+	padding: 12px 14px;
+	background: #eaf5ed;
 	border-radius: 16px;
 	font-size: 14px;
-	line-height: 1.7;
+	color: #1e2839;
 }
 .assist-options {
 	display: grid;
 	grid-template-columns: repeat(3, 1fr);
-	gap: 10px;
+	gap: 9px;
 }
 .assist-option {
+	min-width: 0;
+	min-height: 154px;
 	flex-direction: column;
+	justify-content: flex-start;
 	align-items: flex-start;
 	text-align: left;
-	padding: 18px 13px;
-	border-radius: 14px;
-	gap: 12px;
+	padding: 13px 12px;
+	border-radius: 13px;
+	gap: 6px;
 }
-.assist-option .m-name {
-	font-size: 15px;
+.assist-art {
+	width: 62px;
+	height: 43px;
+}
+.option-title {
+	font-size: 16px;
+	font-weight: 650;
+	color: #1b2534;
 }
 .assist-option .m-sub {
 	font-size: 11px;
+	color: #6d7781;
+	line-height: 1.55;
 }
 .warm {
-	background: #fff0df;
+	background: #fdefe0;
 }
 .green {
-	background: #eaf5e7;
+	background: #e8f4e8;
 }
 .blue {
-	background: #e6f1fc;
+	background: #e5f0fd;
+}
+.assistant-heading {
+	margin: 19px 0 8px;
+	font-weight: 650;
+	font-size: 15px;
 }
 .quick-grid {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
-	gap: 10px;
+	gap: 8px;
 }
 .quick {
-	background: white;
-	border-radius: 24px;
-	border: 1px solid #edf0ea;
+	justify-content: flex-start;
+	text-align: left;
+	background: #fff;
+	border-radius: 25px;
+	border: 1px solid #edf0ee;
+	padding: 0 10px;
 	gap: 7px;
 	font-size: 12px;
-	min-height: 43px;
+	min-height: 41px;
 }
-.setup {
-	margin-top: 12px;
+.companion-heading {
+	margin-top: 10px;
+	align-items: baseline;
 }
-.target-label {
-	margin: 10px 0 6px;
+.history-link {
+	font-size: 11px;
+	color: #339d75;
+	min-height: 28px;
+	gap: 3px;
+	white-space: nowrap;
+}
+.companion-card {
+	padding: 11px 12px;
+	border-radius: 13px;
+	box-shadow: none;
+	min-height: 107px;
+	margin-bottom: 12px;
+}
+.companion-photo {
+	width: 87px;
+	height: 87px;
+	border-radius: 50%;
+	flex-shrink: 0;
+}
+.switch-companion {
+	min-height: 34px;
+	font-size: 11px;
+	border-radius: 20px;
+	background: #eaf5ed;
+	padding: 0 8px;
+	color: #339d75;
+	gap: 2px;
+}
+.quota {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 11px;
+	background: #e9f5ec;
+	padding: 7px 12px;
+	border-radius: 12px;
+	min-height: 64px;
+	margin-bottom: 13px;
+	font-size: 13px;
+}
+.quota .m-sub {
+	font-size: 10px;
+}
+.quota-art {
+	width: 63px;
+	height: 50px;
+}
+.quota-number {
+	font-size: 18px;
+	color: #319b73;
+	font-weight: 650;
 }
 .pending-image {
 	gap: 10px;
@@ -414,64 +704,203 @@ onShow(loadQuota);
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 8px;
-	padding: 8px;
-	background: white;
-	border: 1px solid #edf0ea;
-	border-radius: 28px;
+	gap: 6px;
+	padding: 5px;
+	background: #fff;
+	border: 1px solid #edefee;
+	border-radius: 26px;
 }
-.composer .m-input {
+.composer-input {
 	flex: 1;
-	background: transparent;
-	border: 0;
+	min-width: 0;
 	font-size: 13px;
+	height: 40px;
 }
-.quota {
-	font-size: 14px;
+.composer-camera {
+	width: 38px;
+	height: 38px;
+	min-height: 38px;
+	background: #f6f6f6;
+	border-radius: 50%;
+}
+.send-button {
+	width: 39px;
+	height: 39px;
+	min-height: 39px;
+	background: #47a980;
+	border-radius: 50%;
+}
+.send-button[disabled] {
+	background: #80b9a0;
+	opacity: 1;
+}
+.send-icon {
+	width: 23px;
+	height: 23px;
+}
+.assistant-disclaimer {
+	margin: 9px 0 0;
+	font-size: 10px;
+}
+.chat-profile {
+	padding: 11px;
+	border-radius: 13px;
+	box-shadow: none;
+	gap: 10px;
+}
+.chat-profile-photo {
+	width: 78px;
+	height: 78px;
+	border-radius: 50%;
+	flex-shrink: 0;
+}
+.chat-profile-copy .m-sub {
+	font-size: 11px;
+}
+.profile-aside {
+	flex-shrink: 0;
+}
+.profile-art {
+	width: 103px;
+	height: 40px;
+	margin-top: 3px;
 }
 .chat-message {
 	display: flex;
 	flex-direction: row;
-	margin: 12px 0;
+	gap: 7px;
+	align-items: flex-start;
+	margin: 10px 0;
 }
 .chat-message.user {
 	justify-content: flex-end;
 }
+.message-avatar {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	width: 34px;
+	height: 34px;
+	border-radius: 50%;
+	background: #e1f2e8;
+}
+.user-avatar {
+	width: 28px;
+	height: 28px;
+}
+.message-body {
+	min-width: 0;
+	max-width: 88%;
+}
+.assistant .message-body {
+	flex: 1;
+	max-width: none;
+}
+.message-byline {
+	color: #77808b;
+	font-size: 11px;
+	margin: 2px 0 5px;
+}
 .bubble {
-	max-width: 90%;
-	background: white;
-	border-radius: 15px;
-	padding: 14px;
-	line-height: 1.8;
+	background: #fff;
+	border-radius: 14px;
+	padding: 11px 12px;
+	font-size: 14px;
+	line-height: 1.7;
 	white-space: pre-wrap;
+	overflow-wrap: break-word;
 }
 .bubble-image {
-	width: 160px;
-	height: 160px;
-	border-radius: 10px;
+	width: 155px;
+	max-width: 100%;
+	height: 130px;
+	border-radius: 8px;
 	display: block;
 	margin-bottom: 6px;
 }
 .user .bubble {
-	background: #e2f3e8;
+	background: #b6dfcc;
+}
+.answer-section {
+	gap: 10px;
+	padding: 8px;
+	background: #f7f8f7;
+	border-radius: 10px;
+	margin-top: 8px;
+}
+.answer-icon {
+	flex-direction: row;
+	width: 33px;
+	height: 33px;
+	border-radius: 50%;
+	background: #e7f4eb;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+.answer-title {
+	font-size: 13px;
+	font-weight: 650;
+}
+.answer-section .m-sub {
+	font-size: 11px;
+}
+.result-link {
+	justify-content: flex-start;
+	min-height: 31px;
+}
+.follow-actions {
+	justify-content: center;
+	gap: 8px;
+	margin: 9px 0 17px;
+}
+.follow-actions .m-button {
+	border-color: #91c9ac;
+	border-radius: 20px;
+	min-height: 33px;
+}
+.limit-cover {
+	width: 100%;
+	border-radius: 14px;
+	display: block;
 }
 .limit {
-	gap: 10px;
+	position: relative;
+	margin-top: -13px;
+}
+.assistant-offline {
+	text-align: center;
+}
+.assistant-offline image {
+	width: 100%;
+	height: 213px;
+	margin: 12px 0 14px;
+}
+.assistant-offline .m-sub {
+	margin: 7px 0 19px;
+}
+.assistant-offline .offline-question {
+	gap: 8px;
+	text-align: left;
+}
+.assistant-offline .m-link {
+	margin: 14px auto 0;
 }
 .limit-art {
 	width: 160px;
 	height: 120px;
 }
-.failed-question {
-	gap: 8px;
-	background: #f6f5f1;
-	border-radius: 12px;
-	padding: 12px;
-	width: 100%;
-	margin: 8px 0;
+.failed-notice {
+	padding: 10px;
+}
+.failed-notice .m-plain {
+	min-height: 32px;
 }
 .new-chat {
-	display: block;
-	margin: 8px auto 0;
+	margin: 1px auto 0;
+	min-height: 30px;
 }
 </style>

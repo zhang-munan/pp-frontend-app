@@ -1,0 +1,220 @@
+<template>
+	<MPage title="植物养护攻略" layout="care-design-page" back>
+		<view class="m-card m-row guide-search">
+			<MIcon name="search" :size="22" />
+			<input
+				class="m-grow"
+				:value="keyword"
+				placeholder="搜索植物名称或别名"
+				aria-label="搜索植物名称或别名"
+				confirm-type="search"
+				@input="setKeyword($event.detail.value)"
+				@confirm="submitSearch"
+			/>
+			<button
+				v-if="keyword"
+				class="m-plain clear-search"
+				aria-label="清空搜索"
+				@tap="setKeyword('')"
+			>
+				<MIcon name="close" color="muted" :size="17" />
+			</button>
+		</view>
+
+		<view class="m-between guide-heading">
+			<text class="m-heading">{{ query ? "搜索结果" : "热门品种" }}</text>
+			<text v-if="page > 0" class="m-sub">共 {{ total }} 个品种</text>
+		</view>
+		<view v-if="!query" class="m-sub guide-sort">按养护难度从低到高</view>
+
+		<view v-if="items.length" class="guide-grid">
+			<button
+				v-for="species in items"
+				:key="species.id"
+				class="m-card m-plain species-card"
+				:aria-label="'查看' + species.name + '的养护攻略'"
+				@tap="open('plant-guide', 'speciesId=' + species.id + '&name=' + encodeURIComponent(species.name))"
+			>
+				<image
+					v-if="plantGuidePhoto(species.name)"
+					class="species-photo"
+					:src="plantGuidePhoto(species.name)"
+					mode="aspectFill"
+					lazy-load
+				/>
+				<view v-else class="species-photo species-placeholder">
+					<MIcon name="leaf" :size="36" />
+				</view>
+				<view class="species-copy">
+					<view class="m-between">
+						<text class="m-name species-name">{{ species.name }}</text>
+						<MIcon name="chevron" :size="15" />
+					</view>
+					<text class="difficulty">{{ DIFFICULTY_NAMES[species.difficulty] || "一般" }}</text>
+				</view>
+			</button>
+		</view>
+
+		<button v-if="error" class="m-plain m-error retry" @tap="loadNext">
+			{{ error }} · 点击重试
+		</button>
+		<view v-else-if="loading" class="m-note">{{ query ? "正在搜索…" : "正在加载品种…" }}</view>
+		<view v-else-if="!items.length" class="m-card m-empty">
+			<MIcon name="leaf" :size="34" />
+			<view class="m-name">{{ query ? "没有找到匹配的品种" : "暂无可浏览的品种" }}</view>
+			<view v-if="query" class="m-sub">试试其他植物名称或别名</view>
+		</view>
+		<button v-else-if="items.length < total" class="m-plain m-green more" @tap="loadNext">
+			加载更多品种
+		</button>
+	</MPage>
+</template>
+
+<script setup lang="ts">
+import { ref } from "vue";
+import MPage from "@/components/MPage.uvue";
+import MIcon from "@/components/MIcon.uvue";
+import { DIFFICULTY_NAMES, searchSpecies, type PlantSpecies } from "@/api/plant";
+import { open } from "@/composables/maoyu";
+import { errorMessage } from "@/utils/error";
+import { plantGuidePhoto } from "@/utils/plant-guide-photo";
+
+const keyword = ref("");
+const query = ref("");
+const items = ref<PlantSpecies[]>([]);
+const page = ref(0);
+const total = ref(0);
+const loading = ref(true);
+const error = ref("");
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+let searchVersion = 0;
+
+function setKeyword(value: string) {
+	keyword.value = value;
+	const nextQuery = value.trim();
+	if (nextQuery === query.value) return;
+
+	clearTimeout(searchTimer);
+	searchTimer = undefined;
+	searchVersion++;
+	query.value = nextQuery;
+	items.value = [];
+	page.value = 0;
+	total.value = 0;
+	error.value = "";
+	loading.value = true;
+	if (nextQuery) searchTimer = setTimeout(submitSearch, 250);
+	else void loadNext();
+}
+
+function submitSearch() {
+	if (searchTimer === undefined) return;
+	clearTimeout(searchTimer);
+	searchTimer = undefined;
+	void loadNext();
+}
+
+async function loadNext() {
+	if (page.value > 0 && items.value.length >= total.value) return;
+	const version = ++searchVersion;
+	const nextPage = page.value + 1;
+	loading.value = true;
+	error.value = "";
+	try {
+		const result = await searchSpecies(query.value, nextPage);
+		if (version !== searchVersion) return;
+		if (!result || !Array.isArray(result.list)) throw new Error("暂时无法读取品种列表");
+
+		items.value = items.value.concat(result.list);
+		total.value = result.list.length ? result.total : items.value.length;
+		page.value = nextPage;
+	} catch (cause) {
+		if (version === searchVersion) error.value = errorMessage(cause, "加载品种失败");
+	} finally {
+		if (version === searchVersion) loading.value = false;
+	}
+}
+
+onLoad(() => void loadNext());
+onReachBottom(() => {
+	if (!loading.value && !error.value) void loadNext();
+});
+onUnload(() => {
+	clearTimeout(searchTimer);
+	searchVersion++;
+});
+</script>
+
+<style scoped>
+.guide-search {
+	min-height: 46px;
+	margin: 0 0 21px;
+	padding: 0 14px;
+	gap: 10px;
+	border: 1px solid #329e6b;
+	border-radius: 16px;
+}
+.guide-search input {
+	height: 44px;
+	font-size: 15px;
+}
+.clear-search {
+	width: 36px;
+	margin-right: -8px;
+}
+.guide-heading {
+	margin-bottom: 5px;
+}
+.guide-heading .m-heading {
+	color: #1d2533;
+}
+.guide-sort {
+	margin-bottom: 14px;
+}
+.guide-grid {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin: 10px 0 0;
+}
+.species-card {
+	display: block;
+	width: calc(50% - 5px);
+	overflow: hidden;
+	background: #fff;
+	border-radius: 15px;
+	text-align: left;
+}
+.species-photo {
+	display: block;
+	width: 100%;
+	height: 132px;
+	background: #edf5ee;
+}
+.species-placeholder {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.species-copy {
+	padding: 6px 11px 10px;
+}
+.species-name {
+	min-width: 0;
+	font-weight: 700;
+}
+.difficulty {
+	display: inline-block;
+	margin-top: 4px;
+	padding: 1px 10px;
+	border-radius: 12px;
+	background: #e5f3e7;
+	color: #157848;
+	font-size: 12px;
+}
+.retry,
+.more {
+	width: 100%;
+}
+</style>

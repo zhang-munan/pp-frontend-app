@@ -1,108 +1,165 @@
 <template>
-	<MPage title="绿叶子">
-		<view v-if="guest" class="m-demo"
-			><text class="m-demo-label">示例植物 · 登录后开启养护</text
-			><button class="m-plain" @tap="login">去登录 ›</button></view
-		>
-		<view class="plant-actions"
-			><button class="m-button" @tap="open('plant-form', 'mode=photo')">
-				<MIcon name="camera" color="white" />拍照添加</button
-			><button class="m-button outline" @tap="open('plant-form', 'mode=search')">
-				<MIcon name="search" />搜索添加
-			</button></view
-		>
-		<view class="calendar-row"
-			><view class="week-card m-card"
-				><view class="m-between"
-					><button class="m-plain month" @tap="guest ? login() : open('plant-calendar')">
-						{{ monthLabel }} <MIcon name="chevron" color="muted" :size="12" /></button
-					><view class="m-row"
-						><button class="m-plain" aria-label="上一周" @tap="weekOffset--">
-							<MIcon name="back" color="muted" :size="14" /></button
-						><button class="m-plain" aria-label="下一周" @tap="weekOffset++">
-							<MIcon name="chevron" color="muted" :size="14" /></button></view></view
-				><view class="week"
-					><view v-for="(d, i) in week" :key="d.key"
-						><text class="weekday">{{ "一二三四五六日"[i] }}</text
-						><button
-							class="m-plain day"
-							:class="{ selected: selectedDate === d.key }"
-							@tap="selectedDate = d.key"
+	<MPage title="绿叶子" layout="plant-tab-page">
+		<template #nav-extra>
+			<view v-if="guest && visiblePlants.length" class="m-demo">
+				<text class="m-demo-label">示例植物 · 登录后开启养护</text>
+				<button class="m-plain" @tap="login">去登录 ›</button>
+			</view>
+		</template>
+		<view v-if="!visiblePlants.length && !loading && !error" class="plant-empty">
+			<image class="empty-pot" :src="asset('ui-audit/empty-pot.webp')" mode="aspectFit" />
+			<view class="m-heading">第一片绿叶，从这里开始</view>
+			<button class="m-button full" @tap="open('plant-form', 'mode=photo')">
+				<MIcon name="camera" color="white" :size="22" />拍照识别添加
+			</button>
+			<button class="m-button outline full" @tap="open('plant-form', 'mode=search')">
+				<MIcon name="search" :size="22" />搜索品种
+			</button>
+			<button class="m-plain empty-guide" @tap="open('plant-guide-list')">
+				可先浏览养护攻略 ›
+			</button>
+			<view class="m-card m-row empty-note">
+				<MIcon name="leaf" color="muted" :size="28" />
+				<view
+					><view class="m-name">还没有记录？</view
+					><view class="m-sub">完成一次浇水就会出现。</view></view
+				>
+			</view>
+		</view>
+		<template v-else>
+			<view class="plant-actions">
+				<button class="m-button" @tap="open('plant-form', 'mode=photo')">
+					<MIcon name="camera" color="white" :size="24" /><text>拍照添加</text>
+				</button>
+				<button class="m-button outline" @tap="open('plant-form', 'mode=search')">
+					<MIcon name="search" :size="23" /><text>搜索添加</text>
+				</button>
+			</view>
+			<view class="calendar-row">
+				<view class="week-card m-card">
+					<view class="m-between">
+						<button
+							class="m-plain month"
+							@tap="guest ? login() : open('plant-calendar')"
 						>
-							{{ d.day }}
-						</button></view
-					></view
-				></view
-			><view class="calendar-art"
-				><text>每一片绿叶\n都是生活的诗</text
-				><image :src="asset('cat-leaves.png')" mode="aspectFit" /></view
-		></view>
-		<view class="water-summary"
-			><MIcon name="water" color="amber" :size="28" /><view class="m-grow"
-				>{{ selectedDate === dateKey() ? "今天" : "所选日期"
-				}}{{ due.length ? "还需浇水" : "暂无待浇水" }}
-				<text v-if="due.length" class="sum-number">{{ due.length }}</text
-				><text v-if="due.length"> 盆</text></view
-			><button
-				v-if="due.length && selectedDate === dateKey()"
-				class="m-plain"
-				:disabled="!!pending.length"
-				@tap="waterPlants(due)"
+							{{ monthLabel }}
+						</button>
+						<view class="week-controls">
+							<button class="m-plain" aria-label="上一周" @tap="weekOffset--">
+								<MIcon name="back" color="muted" :size="15" />
+							</button>
+							<button class="m-plain" aria-label="下一周" @tap="weekOffset++">
+								<MIcon name="chevron" color="muted" :size="15" />
+							</button>
+						</view>
+					</view>
+					<view class="week">
+						<view v-for="(d, i) in week" :key="d.key" class="week-cell">
+							<text class="weekday">{{ "一二三四五六日"[i] }}</text>
+							<button
+								class="m-plain day"
+								:class="{ selected: selectedDate === d.key }"
+								:aria-label="d.key"
+								:aria-pressed="selectedDate === d.key"
+								@tap="selectedDate = d.key"
+							>
+								{{ d.day }}
+							</button>
+							<view v-if="selectedDate === d.key" class="day-dot" />
+						</view>
+					</view>
+				</view>
+				<image
+					class="calendar-art"
+					:src="plantAsset('calendar')"
+					mode="scaleToFill"
+					role="img"
+					aria-label="每一片绿叶，都是生活的诗"
+				/>
+			</view>
+			<view
+				v-if="recentlyWatered && selectedDate === dateKey()"
+				class="m-row water-completed"
 			>
-				全部打卡 <MIcon name="chevron" color="muted" :size="16" /></button
-		></view>
-		<view v-if="error" class="m-error" @tap="refresh">{{ error }} · 点击重试</view>
-		<view class="plant-card m-card m-row" v-for="p in visiblePlants" :key="p.id"
-			><image
-				class="plant-image m-photo"
-				:src="photo(p)"
-				mode="aspectFill"
-				@tap="open('plant-detail', 'id=' + p.id)"
-			/><view class="m-grow" @tap="open('plant-detail', 'id=' + p.id)"
-				><view class="m-name">{{ p.name }}</view
-				><view class="m-sub"
-					>{{ p.speciesName || "绿植" }} · {{ LOCATION_NAMES[p.location] }}</view
-				><view
-					class="plant-status"
-					:class="
-						(daysFromToday(p.nextWaterDate) || 0) < 0
-							? 'm-red'
-							: isDue(p)
-								? 'm-amber'
-								: ''
-					"
-					>{{ waterText(p) }}</view
-				></view
-			><button
-				class="water-action m-plain"
-				:disabled="pending.includes(p.id)"
-				:aria-label="'为' + p.name + '浇水'"
-				@tap="isDue(p) ? waterPlants([p]) : open('plant-detail', 'id=' + p.id)"
+				<view class="m-grow">
+					<view class="m-heading">{{ recentlyWatered.name }}喝好水啦！</view>
+					<view class="m-sub">{{
+						recentlyWatered.nextWaterDate
+							? "下次提醒 · " + recentlyWatered.nextWaterDate.slice(0, 10)
+							: "已记录今天浇水"
+					}}</view>
+				</view>
+				<image :src="asset('ui-audit/water-completed.webp')" mode="aspectFit" />
+			</view>
+			<view
+				v-if="!recentlyWatered || due.length || selectedDate !== dateKey()"
+				class="water-summary"
 			>
-				<view class="water-circle" :class="{ later: !isDue(p) }"
-					><MIcon
-						:name="isDue(p) ? 'water' : 'calendar'"
-						color="white"
-						:size="26" /></view
-				><text :class="{ later: !isDue(p) }">{{ isDue(p) ? "去浇水" : "查看养护" }}</text>
-			</button></view
-		>
-		<view v-if="!visiblePlants.length && !loading" class="m-card m-empty"
-			><image :src="asset('cat-leaves.png')" mode="aspectFit" /><view class="m-name"
-				>生活，添一点绿</view
-			><view class="m-sub">添加第一株植物，记录它的每一次生长</view
-			><button class="m-button full" @tap="open('plant-form')">添加植物</button></view
-		>
-		<button class="m-banner guide-banner m-plain" @tap="open('plant-guide')">
-			<MIcon name="book" :size="30" /><view class="m-grow"
-				><view class="m-name">植物养护小攻略</view
-				><view class="m-sub">不同季节的浇水技巧，让植物长得更好</view></view
-			><MIcon name="chevron" :size="20" />
-		</button>
-		<view v-if="undoMessage" class="m-undo"
-			><text>{{ undoMessage }}</text
-			><button class="m-plain" :disabled="!!pending.length" @tap="undo">撤销</button></view
-		><MTabbar :active="2" />
+				<image class="summary-drop" :src="plantAsset('water-summary')" mode="aspectFit" />
+				<view class="m-grow summary-text">
+					<text
+						>{{ selectedDate === dateKey() ? "今天" : "所选日期"
+						}}{{ due.length ? "还需浇水" : "暂无待浇水" }}</text
+					>
+					<text v-if="due.length" class="sum-number">{{ due.length }}</text>
+					<text v-if="due.length">盆</text>
+				</view>
+				<button
+					v-if="due.length && selectedDate === dateKey()"
+					class="m-plain water-all"
+					:disabled="!!pending.length"
+					@tap="waterPlants(due)"
+				>
+					全部打卡 <MIcon name="chevron" color="muted" :size="14" />
+				</button>
+			</view>
+			<view v-if="error" class="m-error" @tap="refresh">{{ error }} · 点击重试</view>
+			<view v-for="p in visiblePlants" :key="p.id" class="plant-card m-card">
+				<button class="plant-view m-plain" @tap="open('plant-detail', 'id=' + p.id)">
+					<image
+						class="plant-image m-photo"
+						:src="plantPhoto(p)"
+						mode="aspectFill"
+						@error="failedPhotos[p.id] = p.avatar || ''"
+					/>
+					<view class="plant-copy">
+						<view class="m-name">{{ p.name }}</view>
+						<view class="m-sub"
+							>{{ p.speciesName || "绿植" }} · {{ LOCATION_NAMES[p.location] }}</view
+						>
+						<view class="plant-status" :class="statusTone(p)">{{ waterText(p) }}</view>
+					</view>
+				</button>
+				<button
+					class="water-action m-plain"
+					:class="{ later: !isDue(p), 'already-watered': wateredToday(p) }"
+					:disabled="pending.includes(p.id)"
+					:aria-label="isDue(p) ? '为' + p.name + '浇水' : '查看' + p.name + '的养护'"
+					@tap="isDue(p) ? waterPlants([p]) : open('plant-detail', 'id=' + p.id)"
+				>
+					<MIcon v-if="wateredToday(p)" name="check" :size="17" />
+					<image
+						v-else
+						class="water-badge"
+						:src="plantAsset(isDue(p) ? 'water-today' : 'water-later')"
+						mode="aspectFit"
+					/>
+					<text class="water-label">{{ waterActionText(p) }}</text>
+				</button>
+			</view>
+			<button
+				class="m-plain guide-banner"
+				aria-label="植物养护小攻略，不同季节的浇水技巧，让植物长得更好"
+				@tap="open('plant-guide-list')"
+			>
+				<image :src="plantAsset('guide')" mode="widthFix" />
+			</button>
+			<view v-if="undoMessage" class="m-undo">
+				<text>{{ undoMessage }}</text>
+				<button class="m-plain" :disabled="!!pending.length" @tap="undo">撤销</button>
+			</view>
+		</template>
+		<MTabbar :active="2" />
 	</MPage>
 </template>
 <script setup lang="ts">
@@ -110,7 +167,7 @@ import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import MTabbar from "@/components/MTabbar.uvue";
-import { LOCATION_NAMES } from "@/api/plant";
+import { LOCATION_NAMES, type PlantInfo } from "@/api/plant";
 import {
 	useMaoyu,
 	asset,
@@ -122,10 +179,22 @@ import {
 	dateKey,
 	daysFromToday
 } from "@/composables/maoyu";
-const { guest, visiblePlants, loading, error, refresh, waterPlants, undo, undoMessage, pending } =
-	useMaoyu();
-const weekOffset = ref(0),
-	selectedDate = ref(dateKey());
+
+const {
+	guest,
+	visiblePlants,
+	loading,
+	error,
+	refresh,
+	waterPlants,
+	undo,
+	undoMessage,
+	undoIds,
+	pending
+} = useMaoyu();
+const weekOffset = ref(0);
+const selectedDate = ref(dateKey());
+const failedPhotos = ref<Record<number, string>>({});
 const week = computed(() => {
 	const d = new Date();
 	d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + weekOffset.value * 7);
@@ -146,192 +215,343 @@ const due = computed(() =>
 			: p.nextWaterDate?.slice(0, 10) === selectedDate.value
 	)
 );
-onShow(refresh);
+
+function wateredToday(p: PlantInfo) {
+	return !p.status && p.lastWaterDate?.slice(0, 10) === dateKey();
+}
+const recentlyWatered = computed(() =>
+	visiblePlants.value.find((p) => undoIds.value.includes(p.id) && wateredToday(p))
+);
+function plantAsset(name: string) {
+	return asset("plant-tab/" + name + ".webp");
+}
+function plantPhoto(p: PlantInfo) {
+	if (!guest.value && p.avatar && failedPhotos.value[p.id] !== p.avatar) return photo(p);
+	const species = p.speciesName || "";
+	if (species.includes("绿萝")) return plantAsset("pothos");
+	if (species.includes("多肉")) return plantAsset("succulent");
+	return plantAsset("monstera");
+}
+function statusTone(p: PlantInfo) {
+	if (!isDue(p)) return "";
+	return (daysFromToday(p.nextWaterDate) ?? 0) < 0 ? "overdue" : "due-today";
+}
+function waterActionText(p: PlantInfo) {
+	if (isDue(p)) return "去浇水";
+	if (p.status) return "查看养护";
+	if (wateredToday(p)) return "已浇水";
+	return (daysFromToday(p.nextWaterDate) ?? 0) > 0 ? "未到时间" : "查看养护";
+}
+onShow(() => {
+	failedPhotos.value = {};
+	refresh();
+});
 </script>
 <style scoped>
+.water-completed {
+	background: #e8f4fb;
+	border-radius: 15px;
+	padding: 12px 0 12px 15px;
+	margin-bottom: 12px;
+}
+.water-completed image {
+	width: 39%;
+	height: 95px;
+	flex-shrink: 0;
+}
+.water-completed .m-sub {
+	margin-top: 5px;
+}
+.water-action.already-watered {
+	background: #eaf3ff;
+	border-radius: 14px;
+}
+.water-action.already-watered .water-label {
+	color: #3172b0;
+}
+.plant-empty .empty-pot {
+	width: 100%;
+	height: 180px;
+	margin: 51px 0 24px;
+}
+.plant-empty .m-heading {
+	text-align: center;
+	font-size: 23px;
+	margin-bottom: 30px;
+}
+.plant-empty .m-button {
+	gap: 8px;
+	margin-bottom: 12px;
+}
+.plant-empty .empty-guide {
+	margin: 12px auto 24px;
+	color: #33966d;
+	font-size: 14px;
+}
+.plant-empty .empty-note {
+	gap: 18px;
+	align-items: center;
+	padding: 22px;
+}
+
 .plant-actions {
 	display: flex;
 	flex-direction: row;
-	gap: 12px;
-	margin-bottom: 12px;
+	gap: 13px;
+	margin-bottom: 11px;
 }
-.plant-actions button {
+.plant-actions .m-button {
 	flex: 1;
+	min-width: 0;
+	min-height: 41px;
+	gap: 11px;
+	padding: 5px 7px;
+	border: 1px solid #269a68;
+	background: #329d71;
+	color: #fff;
 	font-size: 16px;
-	padding: 9px 5px;
+	line-height: 1.4;
+}
+.plant-actions .outline {
+	background: #fff;
+	color: #259361;
 }
 .calendar-row {
 	display: flex;
 	flex-direction: row;
-	gap: 12px;
-	height: 124px;
-	margin-bottom: 12px;
+	align-items: flex-start;
+	gap: 8px;
+	min-height: 128px;
 }
-.week-card {
-	width: 68%;
-	padding: 8px 13px;
-	margin: 0;
+.calendar-row .week-card {
+	flex: 1;
+	min-width: 0;
+	height: 116px;
+	margin: 0 0 0 1px;
+	padding: 7px 6px 8px 7px;
+	border-radius: 14px;
+	background: #fff;
 }
-.month {
-	font-size: 14px;
-	font-weight: 600;
-}
-.week-card .m-row {
-	gap: 10px;
-}
-.week-card .m-plain {
+.week-card .month {
 	min-height: 30px;
+	padding-left: 8px;
+	color: #171a23;
+	font-size: 15px;
+	font-weight: 700;
+}
+.week-controls {
+	display: flex;
+	flex-direction: row;
+	gap: 4px;
+}
+.week-controls .m-plain {
+	width: 27px;
+	min-height: 34px;
 }
 .week {
 	display: flex;
 	flex-direction: row;
-	justify-content: space-between;
-	text-align: center;
-	margin-top: 5px;
+	margin-top: 3px;
+}
+.week-cell {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: center;
+	min-width: 0;
 }
 .weekday {
+	color: #757a84;
 	font-size: 11px;
-	color: #8a8c90;
+	line-height: 1.4;
 }
-.day {
-	width: 28px;
+.week .day {
+	width: 100%;
+	max-width: 30px;
 	height: 30px;
-	margin-top: 7px;
+	min-height: 30px;
+	margin-top: 4px;
+	border-radius: 50%;
+	color: #272b34;
 	font-size: 12px;
 }
-.day.selected {
+.week .day.selected {
+	background: #329d71;
+	color: #fff;
+}
+.day-dot {
+	width: 5px;
+	height: 5px;
+	margin-top: 5px;
 	border-radius: 50%;
-	background: #36a576;
-	color: white;
+	background: #329d71;
 }
 .calendar-art {
-	flex: 1;
-	position: relative;
-	overflow: hidden;
-}
-.calendar-art text {
-	font-size: 14px;
-	font-style: italic;
-	color: #499771;
-	white-space: pre-line;
-	position: relative;
-	z-index: 1;
 	display: block;
-	transform: rotate(-7deg);
-	padding-top: 10px;
-}
-.calendar-art image {
-	position: absolute;
-	bottom: -10px;
-	right: -15px;
-	width: 135px;
-	height: 95px;
-	opacity: 0.75;
+	flex-shrink: 0;
+	width: 30%;
+	height: 128px;
+	border-radius: 14px 14px 0 0;
 }
 .water-summary {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	gap: 10px;
-	background: #fff4dc;
-	border-radius: 14px;
-	padding: 8px 13px;
-	margin-bottom: 10px;
+	gap: 12px;
 	min-height: 51px;
-	color: #303831;
+	margin-bottom: 9px;
+	padding: 3px 13px 3px 15px;
+	border-radius: 13px;
+	background: #fff5df;
+	color: #171a23;
+}
+.summary-drop {
+	flex-shrink: 0;
+	width: 28px;
+	height: 34px;
+}
+.summary-text {
 	font-size: 14px;
+	font-weight: 650;
 }
 .sum-number {
-	color: #ed9b23;
-	font-size: 24px;
+	margin: 0 6px;
+	color: #e9820d;
+	font-size: 23px;
+	font-weight: 700;
+	vertical-align: baseline;
 }
-.water-summary button {
-	font-size: 12px;
-	gap: 6px;
+.water-summary .water-all {
+	flex-shrink: 0;
+	gap: 7px;
+	min-height: 43px;
+	color: #222731;
+	font-size: 13px;
 }
 .plant-card {
-	padding: 8px;
-	gap: 12px;
-	min-height: 109px;
-	margin-bottom: 10px;
-}
-.plant-image {
-	width: 108px;
-	height: 94px;
-	border-radius: 11px;
-}
-.plant-card .m-name {
-	font-size: 18px;
-}
-.plant-card .m-sub {
-	margin-top: 3px;
-}
-.plant-status {
-	font-size: 14px;
-	margin-top: 7px;
-	color: #858b88;
-}
-.plant-status.m-red {
-	color: #e74c4c;
-}
-.plant-status.m-amber {
-	color: #ed9720;
-}
-.water-action {
-	flex-direction: column;
-	gap: 5px;
-	min-width: 62px;
-}
-.water-circle {
-	width: 36px;
-	height: 36px;
-	border-radius: 50%;
-	background: #ffae2f;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	justify-content: center;
+	gap: 10px;
+	min-height: 108px;
+	margin: 0 1px 9px;
+	padding: 8px 9px;
+	border-radius: 14px;
+	background: #fff;
 }
-.water-action text {
-	padding: 3px 9px;
+.plant-card .plant-view {
+	flex: 1;
+	justify-content: flex-start;
+	gap: 12px;
+	min-width: 0;
+	text-align: left;
+}
+.plant-image {
+	flex-shrink: 0;
+	width: 43%;
+	max-width: 120px;
+	height: 92px;
+	border-radius: 9px;
+	background: #ecf3e9;
+}
+.plant-copy {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: break-word;
+}
+.plant-card .m-name {
+	color: #171a23;
+	font-size: 17px;
+	font-weight: 700;
+	line-height: 1.35;
+}
+.plant-card .m-sub {
+	margin-top: 4px;
+	color: #717680;
+	font-size: 13px;
+	line-height: 1.35;
+}
+.plant-status {
+	margin-top: 9px;
+	color: #595d64;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.35;
+}
+.plant-status.overdue {
+	color: #e9232e;
+}
+.plant-status.due-today {
+	color: #e9820d;
+}
+.plant-card .water-action {
+	flex-shrink: 0;
+	flex-direction: column;
+	gap: 6px;
+	width: 67px;
+}
+.water-badge {
+	width: 37px;
+	height: 37px;
+	border-radius: 50%;
+}
+.water-label {
+	width: 100%;
+	padding: 6px 2px;
 	border-radius: 20px;
-	background: #fff3d9;
-	color: #ed9720;
-	font-size: 11px;
+	background: #fff2d7;
+	color: #d97505;
+	text-align: center;
+	font-size: 12px;
+	font-weight: 650;
+	white-space: nowrap;
 }
-.water-circle.later {
-	background: #4bae7e;
-}
-.water-action text.later {
-	background: #edf7ee;
-	color: #329e6b;
+.water-action.later .water-label {
+	background: #e7f4e9;
+	color: #24885e;
 }
 .guide-banner {
 	width: 100%;
-	text-align: left;
-	padding: 13px 12px;
-	gap: 10px;
+	margin-top: 1px;
+	overflow: hidden;
+	border-radius: 11px;
 }
-.guide-banner .m-name {
-	font-size: 16px;
+.guide-banner image {
+	display: block;
+	width: 100%;
 }
-.guide-banner .m-sub {
-	font-size: 10px;
-	margin-top: 3px;
-}
-@media (max-width: 360px) {
-	.plant-image {
-		width: 84px;
-		height: 88px;
+@media (max-width: 350px) {
+	.plant-actions .m-button {
+		gap: 7px;
+		font-size: 14px;
 	}
-	.plant-card {
+	.week-controls .m-plain {
+		width: 23px;
+	}
+	.water-summary {
+		gap: 7px;
+		padding-right: 9px;
+		padding-left: 9px;
+	}
+	.summary-text {
+		font-size: 13px;
+	}
+	.water-summary .water-all {
+		gap: 4px;
+		font-size: 12px;
+	}
+	.plant-card .plant-view {
 		gap: 8px;
+	}
+	.plant-card .water-action {
+		width: 59px;
 	}
 	.plant-card .m-name {
 		font-size: 16px;
 	}
-	.plant-actions button {
-		font-size: 14px;
+	.plant-card .m-sub,
+	.plant-status {
+		font-size: 12px;
 	}
 }
 </style>

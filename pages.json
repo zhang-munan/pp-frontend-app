@@ -123,6 +123,12 @@
           }
         },
         {
+          "path": "plant-guide-list",
+          "style": {
+            "navigationStyle": "custom"
+          }
+        },
+        {
           "path": "ai-result",
           "style": {
             "navigationStyle": "custom"
@@ -137,6 +143,12 @@
         },
         {
           "path": "plant-disease",
+          "style": {
+            "navigationStyle": "custom"
+          }
+        },
+        {
+          "path": "plant-water-settings",
           "style": {
             "navigationStyle": "custom"
           }
@@ -167,6 +179,12 @@
         },
         {
           "path": "account-settings",
+          "style": {
+            "navigationStyle": "custom"
+          }
+        },
+        {
+          "path": "subscribe-guide",
           "style": {
             "navigationStyle": "custom"
           }

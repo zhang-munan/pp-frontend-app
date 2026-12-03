@@ -1,142 +1,251 @@
 <template>
-	<MPage :title="step === 1 ? '选择宠物类型' : editing ? '编辑宠物档案' : '宠物档案'" back>
-		<template v-if="step === 1"
-			><view class="m-heading">你的新伙伴是？</view
-			><view class="m-sub intro">每一份小小的生命，都值得用心陪伴</view
-			><view class="species-grid"
-				><button
-					v-for="(name, i) in SPECIES_NAMES"
-					:key="name"
-					class="m-card m-plain species-option"
+	<view class="m-page m-fixed-nav pet-profile" :class="{ 'profile-details': step === 2 }" :style="pageStyle">
+		<view class="profile-header m-nav">
+			<button class="profile-back" aria-label="返回" @tap="goBack">
+				<view class="back-arrow" />
+			</button>
+			<text class="profile-title">{{
+				step === 1 ? "添加宠物" : editing ? "编辑宠物档案" : "宠物档案"
+			}}</text>
+		</view>
+		<view v-if="petId > 0 && !editing" class="m-note">{{
+			ready ? "找不到这个宠物档案，请返回列表重试" : "正在加载档案…"
+		}}</view>
+		<template v-else-if="step === 1">
+			<view class="profile-progress" aria-label="第 1 步，共 2 步：选择类型">
+				<view class="progress-track"><view class="progress-fill" /></view>
+				<view class="progress-step active"
+					><text class="step-number">1</text
+					><text class="step-label">选择类型</text></view
+				>
+				<view class="progress-step"
+					><text class="step-number">2</text
+					><text class="step-label">完善档案</text></view
+				>
+			</view>
+			<text class="species-heading">请选择你的宠物类型</text>
+			<view class="species-grid" role="radiogroup" aria-label="宠物类型">
+				<button
+					v-for="(item, i) in speciesCards"
+					:key="item.image"
+					class="species-card"
 					:class="{ chosen: form.species === i }"
+					role="radio"
+					:aria-checked="form.species === i"
+					:aria-label="item.name"
 					@tap="choose(i)"
 				>
-					<text class="species-symbol">{{ symbols[i] }}</text
-					><text>{{ name }}</text>
-				</button></view
-			><view class="m-note">猫狗支持完整健康记录，其他伙伴支持档案与体重</view></template
-		>
-		<template v-else
-			><view class="m-heading">{{ editing ? "记录每一个小变化" : "完善档案" }}</view
-			><view class="m-sub">仅昵称和物种必填，其余可稍后完善。</view
-			><button class="avatar-picker m-plain" aria-label="选择宠物照片" @tap="choosePhoto">
-				<image
-					:src="localPhoto || form.avatar || asset('cat-leaves.png')"
-					mode="aspectFill"
-				/><view><MIcon name="camera" color="white" :size="20" /></view>
+					<image
+						class="species-photo"
+						:src="art(item.image + '.webp')"
+						mode="aspectFit"
+					/>
+					<text class="species-name">{{ item.name }}</text>
+					<view v-if="form.species === i" class="species-check"
+						><view class="check-mark"
+					/></view>
+				</button>
+			</view>
+			<button class="species-note" aria-label="选择其他宠物类型" @tap="chooseOther">
+				其他小伙伴也支持档案与体重记录。
 			</button>
-			<view class="m-card"
-				><view class="m-field"
-					><text class="m-label">昵称 <text class="m-red">*</text></text
-					><input
-						class="m-input"
-						placeholder="给 TA 起个名字"
-						maxlength="50"
-						v-model="form.name" /></view
-				><view class="m-field"
-					><text class="m-label">物种 *</text
-					><picker
+			<button class="profile-primary next-button" @tap="nextStep">下一步</button>
+		</template>
+		<template v-else>
+			<view v-if="saveFailed" class="save-failure" role="alert">
+				<MIcon name="help" color="amber" :size="20" />
+				<view
+					><text class="failure-title">刚才没保存成功</text
+					><text>{{ message }}</text></view
+				>
+			</view>
+			<view class="details-intro">
+				<view class="details-heading"
+					><text class="step-number">2</text><text>完善档案</text></view
+				>
+				<text class="details-subtitle">仅昵称和物种必填，其余可稍后完善。</text>
+			</view>
+			<button class="avatar-picker" aria-label="选择宠物照片" @tap="choosePhoto">
+				<image
+					class="avatar-photo"
+					:src="localPhoto || form.avatar || defaultAvatar"
+					mode="aspectFill"
+				/>
+				<view class="avatar-camera"
+					><image :src="art('camera-white.svg')" mode="aspectFit"
+				/></view>
+			</button>
+			<view class="profile-fields">
+				<view class="profile-field">
+					<text class="field-label">昵称 <text class="field-required">*</text></text>
+					<view class="field-control nickname-control">
+						<input
+							class="profile-input"
+							aria-label="宠物昵称"
+							placeholder="给 TA 起个名字"
+							placeholder-class="profile-placeholder"
+							maxlength="50"
+							v-model="form.name"
+						/>
+						<button
+							v-if="form.name"
+							class="clear-name"
+							aria-label="清空昵称"
+							@tap="form.name = ''"
+						>
+							<view class="clear-cross" />
+						</button>
+					</view>
+				</view>
+				<view class="profile-field">
+					<text class="field-label">物种 <text class="field-required">*</text></text>
+					<picker
+						class="field-picker"
 						:range="SPECIES_NAMES"
 						:value="form.species"
-						@change="form.species = Number($event.detail.value)"
-						><view class="m-input m-between"
-							>{{ SPECIES_NAMES[form.species]
-							}}<MIcon
-								name="chevron"
-								color="muted"
-								:size="15" /></view></picker></view
-				><view class="m-field"
-					><text class="m-label">品种（选填）</text
-					><input
-						class="m-input"
-						placeholder="例如：英国短毛猫"
-						v-model="form.breed" /></view
-				><view class="m-field"
-					><text class="m-label">生日（选填）</text
-					><picker
+						@change="choose(Number($event.detail.value))"
+					>
+						<view class="field-control" aria-label="选择物种"
+							><text>{{ SPECIES_NAMES[form.species] }}</text
+							><view class="down-arrow"
+						/></view>
+					</picker>
+				</view>
+				<view class="profile-field">
+					<text class="field-label">品种 <text class="field-optional">(选填)</text></text>
+					<view class="breed-controls">
+						<view class="field-control breed-input"
+							><input
+								class="profile-input"
+								aria-label="宠物品种"
+								placeholder="填写品种"
+								placeholder-class="profile-placeholder"
+								maxlength="100"
+								v-model="form.breed"
+						/></view>
+						<button
+							class="breed-camera"
+							:disabled="identifying"
+							aria-label="拍照识别品种"
+							@tap="identifyBreed"
+						>
+							<image :src="art('camera-muted.svg')" mode="aspectFit" />
+						</button>
+					</view>
+				</view>
+				<view class="profile-field">
+					<text class="field-label">生日 <text class="field-optional">(选填)</text></text>
+					<picker
+						class="field-picker"
 						mode="date"
 						:end="dateKey()"
 						:value="form.birthday || dateKey()"
 						@change="form.birthday = $event.detail.value"
-						><view class="m-input m-between"
-							>{{ form.birthday || "选择生日"
-							}}<MIcon
-								name="calendar"
-								color="muted"
-								:size="19" /></view></picker></view
-				><view class="m-field"
-					><text class="m-label">到家日期（选填）</text
-					><picker
+					>
+						<view class="field-control date-control" aria-label="选择生日"
+							><text :class="{ 'profile-placeholder': !form.birthday }">{{
+								form.birthday || "选择生日"
+							}}</text
+							><image
+								class="calendar-icon"
+								:src="art('calendar.svg')"
+								mode="aspectFit"
+						/></view>
+					</picker>
+				</view>
+				<view class="profile-field">
+					<text class="field-label"
+						>到家日期 <text class="field-optional">(选填)</text></text
+					>
+					<picker
+						class="field-picker"
 						mode="date"
 						:end="dateKey()"
 						:value="form.arriveDate || dateKey()"
 						@change="form.arriveDate = $event.detail.value"
-						><view class="m-input m-between"
-							>{{ form.arriveDate || "选择到家日期"
-							}}<MIcon
-								name="calendar"
-								color="muted"
-								:size="19" /></view></picker></view
-			></view>
-			<view class="m-card"
-				><text class="m-label">性别</text
-				><view class="m-choices"
-					><button
-						v-for="g in genders"
-						:key="g.id"
-						class="m-choice"
-						:class="{ selected: form.gender === g.id }"
-						@tap="form.gender = g.id"
 					>
-						{{ g.name }}
-					</button></view
-				><text class="m-label m-section">绝育状态</text
-				><view class="m-choices"
-					><button
-						class="m-choice"
-						:class="{ selected: form.neutered === 1 }"
-						@tap="form.neutered = 1"
+						<view class="field-control date-control" aria-label="选择到家日期"
+							><text :class="{ 'profile-placeholder': !form.arriveDate }">{{
+								form.arriveDate || "选择到家日期"
+							}}</text
+							><image
+								class="calendar-icon"
+								:src="art('calendar.svg')"
+								mode="aspectFit"
+						/></view>
+					</picker>
+				</view>
+				<view class="profile-field">
+					<text class="field-label">性别 <text class="field-optional">(选填)</text></text>
+					<view class="profile-choices" role="radiogroup" aria-label="性别">
+						<button
+							v-for="g in genders"
+							:key="g.id"
+							class="profile-choice"
+							:class="{ selected: form.gender === g.id }"
+							role="radio"
+							:aria-checked="form.gender === g.id"
+							@tap="form.gender = g.id"
+						>
+							<view class="choice-radio" /><text>{{ g.name }}</text>
+						</button>
+					</view>
+				</view>
+				<view class="profile-field">
+					<text class="field-label"
+						>绝育状态 <text class="field-optional">(选填)</text></text
 					>
-						已绝育</button
-					><button
-						class="m-choice"
-						:class="{ selected: form.neutered === 0 }"
-						@tap="form.neutered = 0"
+					<view
+						class="profile-choices neutered-choices"
+						role="radiogroup"
+						aria-label="绝育状态"
 					>
-						未绝育
-					</button></view
-				></view
-			>
-			<view v-if="editing" class="m-card"
-				><text class="m-label">陪伴状态</text
-				><view class="m-choices"
+						<button
+							v-for="n in neuteredOptions"
+							:key="n.id"
+							class="profile-choice"
+							:class="{ selected: form.neutered === n.id }"
+							role="radio"
+							:aria-checked="form.neutered === n.id"
+							@tap="form.neutered = n.id"
+						>
+							<view class="choice-radio" /><text>{{ n.name }}</text>
+						</button>
+					</view>
+				</view>
+			</view>
+			<view v-if="editing" class="profile-status">
+				<text class="field-label">陪伴状态</text>
+				<view class="profile-choices"
 					><button
 						v-for="(s, i) in PET_STATUS_NAMES"
 						:key="s"
-						class="m-choice"
+						class="profile-choice"
 						:class="{ selected: status === i }"
 						@tap="changeStatus(i)"
 					>
 						{{ s }}
 					</button></view
-				><view class="m-sub m-section"
-					>已离世或已送养的伙伴会保留全部记录，不再发送提醒。</view
-				></view
+				>
+				<text class="status-note">已离世或已送养的伙伴会保留全部记录，不再发送提醒。</text>
+			</view>
+			<view v-if="message && !saveFailed" class="profile-message" role="alert">{{
+				message
+			}}</view>
+			<button
+				class="profile-primary save-button"
+				:disabled="saving || identifying"
+				@tap="save"
 			>
-			<view v-if="message" class="m-error-text">{{ message }}</view
-			><button class="m-button full" :disabled="saving" @tap="save">
-				{{ saving ? "正在保存…" : "保存档案" }}</button
-			><button v-if="editing" class="m-button outline full delete-btn" @tap="removePet">
-				删除档案
-			</button
-			><view v-if="guest" class="m-note">保存时需要登录，已填写内容会保留</view></template
-		>
-	</MPage>
+				{{ saving ? "正在保存…" : saveFailed ? "重新保存" : "保存档案" }}
+			</button>
+			<button v-if="editing" class="delete-button" @tap="removePet">删除档案</button>
+		</template>
+	</view>
 </template>
+
 <script setup lang="ts">
-import { ref, watch } from "vue";
-import MPage from "@/components/MPage.uvue";
-import MIcon from "@/components/MIcon.uvue";
+import { computed, ref, watch } from "vue";
 import { upload } from "@/.cool";
 import {
 	addPet,
@@ -146,37 +255,101 @@ import {
 	SPECIES_NAMES,
 	PET_STATUS_NAMES
 } from "@/api/pet";
+import { askAi, type AiIdentify } from "@/api/ai";
 import { useMaoyu, asset, dateKey, requireLogin } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
-const { guest, visiblePets, selectedPet, refresh } = useMaoyu(),
-	step = ref(1),
+
+const { visiblePets, selectedPet, refresh } = useMaoyu();
+const step = ref(1),
 	editing = ref(false),
 	saving = ref(false),
-	message = ref(""),
+	identifying = ref(false),
+	saveFailed = ref(false);
+const message = ref(""),
 	localPhoto = ref(""),
-	status = ref(0);
-const symbols = ["🐱", "🐶", "🐰", "🐹", "🐦", "🐟", "🦎", "🐾"],
-	genders = [
-		{ id: 2, name: "女孩" },
-		{ id: 1, name: "男孩" },
-		{ id: 0, name: "未知" }
-	];
+	status = ref(0),
+	petId = ref(0),
+	ready = ref(false);
+const windowWidth = ref(Math.min(uni.getSystemInfoSync().windowWidth, 480));
+const designUnit = computed(() => windowWidth.value / (step.value === 1 ? 853 : 830));
+const pageStyle = computed(() => ({
+	"--u": designUnit.value + "px",
+	"--header-top":
+		Math.max(112 * designUnit.value, (uni.getSystemInfoSync().statusBarHeight || 0) + 8) + "px"
+}));
+const art = (file: string) => asset("pet-profile/" + file);
+const speciesCards = [
+	{ name: "猫", image: "cat" },
+	{ name: "狗", image: "dog" },
+	{ name: "兔", image: "rabbit" },
+	{ name: "仓鼠", image: "hamster" },
+	{ name: "鸟", image: "bird" },
+	{ name: "鱼", image: "fish" },
+	{ name: "爬宠", image: "reptile" }
+];
+const genders = [
+	{ id: 2, name: "女孩" },
+	{ id: 1, name: "男孩" },
+	{ id: 0, name: "未知" }
+];
+const neuteredOptions = [
+	{ id: 1, name: "已绝育" },
+	{ id: 0, name: "未绝育" },
+	{ id: 2, name: "未知" }
+];
 const form = ref({
-		name: "",
-		species: 0,
-		breed: "",
-		avatar: "",
-		birthday: "",
-		arriveDate: "",
-		gender: 0,
-		neutered: 0
-	}),
-	petId = ref(0);
-const key = () => `maoyu_pet_draft_${petId.value > 0 ? petId.value : "new"}`;
-watch(form, (v) => uni.setStorageSync(key(), v), { deep: true });
+	name: "",
+	species: 0,
+	breed: "",
+	avatar: "",
+	birthday: "",
+	arriveDate: "",
+	gender: 0,
+	neutered: 2
+});
+const defaultAvatar = computed(() =>
+	art(
+		form.value.species === 0
+			? "avatar-cat.webp"
+			: (speciesCards[form.value.species]?.image || "cat") + ".webp"
+	)
+);
+const key = () => "maoyu_pet_draft_" + (petId.value > 0 ? petId.value : "new");
+watch(
+	[form, localPhoto, step],
+	() => {
+		if (ready.value && (petId.value <= 0 || editing.value))
+			uni.setStorageSync(key(), {
+				...form.value,
+				_photo: localPhoto.value,
+				_step: step.value
+			});
+	},
+	{ deep: true }
+);
 function choose(i: number) {
 	form.value.species = i;
+}
+function chooseOther() {
+	uni.showActionSheet({
+		itemList: ["其他宠物"],
+		success: () => {
+			choose(7);
+			nextStep();
+		}
+	});
+}
+function nextStep() {
 	step.value = 2;
+	uni.pageScrollTo({ scrollTop: 0, duration: 0 });
+}
+function goBack() {
+	if (step.value === 2 && !editing.value) {
+		step.value = 1;
+		message.value = "";
+		uni.pageScrollTo({ scrollTop: 0, duration: 0 });
+	} else if (getCurrentPages().length > 1) uni.navigateBack();
+	else uni.switchTab({ url: "/pages/pet" });
 }
 function choosePhoto() {
 	uni.chooseImage({
@@ -187,8 +360,57 @@ function choosePhoto() {
 		}
 	});
 }
+function identifyBreed() {
+	if (identifying.value || !requireLogin()) return;
+	uni.chooseImage({
+		count: 1,
+		sizeType: ["compressed"],
+		sourceType: ["camera", "album"],
+		success: async (r) => {
+			identifying.value = true;
+			message.value = "";
+			uni.showLoading({ title: "正在识别品种", mask: true });
+			try {
+				const image = await upload(r.tempFilePaths[0], { purpose: "ai" });
+				const result = await askAi({
+					mode: "identify",
+					image,
+					question: "请识别这只宠物的品种"
+				});
+				const identified = result.message.structured as AiIdentify | null;
+				uni.hideLoading();
+				if (!identified || identified.kind !== "pet" || !identified.confident) {
+					message.value = "暂时无法确定品种，可以换张清晰照片或手动填写。";
+					return;
+				}
+				uni.showModal({
+					title: "识别到：" + identified.name,
+					content: "要将识别结果填入宠物档案吗？",
+					confirmText: "填入档案",
+					success: (r) => {
+						if (!r.confirm) return;
+						form.value.breed = identified.name;
+						if (
+							identified.petSpecies != null &&
+							identified.petSpecies >= 0 &&
+							identified.petSpecies <= 7
+						)
+							form.value.species = identified.petSpecies;
+						if (!localPhoto.value && !form.value.avatar) form.value.avatar = image;
+					}
+				});
+			} catch (e) {
+				message.value = errorMessage(e);
+			} finally {
+				identifying.value = false;
+				uni.hideLoading();
+			}
+		}
+	});
+}
 async function save() {
-	if (saving.value) return;
+	if (!ready.value || saving.value || (petId.value > 0 && !editing.value)) return;
+	saveFailed.value = false;
 	message.value = "";
 	if (!form.value.name.trim()) {
 		message.value = "请填写宠物昵称";
@@ -198,7 +420,7 @@ async function save() {
 	saving.value = true;
 	try {
 		const avatar = localPhoto.value
-			? await upload(localPhoto.value, { prefixPath: "maoyu/pets" })
+			? await upload(localPhoto.value, { purpose: "pet" })
 			: form.value.avatar;
 		const data = {
 			...form.value,
@@ -209,11 +431,15 @@ async function save() {
 		};
 		if (editing.value && petId.value > 0) await updatePet({ ...data, id: petId.value });
 		else await addPet(data);
+		ready.value = false;
 		uni.removeStorageSync(key());
-		await refresh();
+		await refresh(true);
+		if (editing.value) selectedPet.value = petId.value;
 		uni.switchTab({ url: "/pages/pet" });
 	} catch (e) {
+		saveFailed.value = true;
 		message.value = errorMessage(e) + "，草稿已保留，可重试";
+		uni.pageScrollTo({ scrollTop: 0, duration: 200 });
 	} finally {
 		saving.value = false;
 	}
@@ -232,22 +458,23 @@ function changeStatus(next: number) {
 	};
 	if (next === 0) return apply();
 	uni.showModal({
-		title: `将${name}标记为${PET_STATUS_NAMES[next]}？`,
+		title: "将" + name + "标记为" + PET_STATUS_NAMES[next] + "？",
 		content: "之后不再发送提醒，所有记录都会一直保留，可随时改回在养。",
 		success: (r) => r.confirm && apply()
 	});
 }
 function removePet() {
-	const name = form.value.name || "TA";
 	uni.showModal({
-		title: `删除${name}的档案？`,
-		content: "全部健康记录、照片和提醒会一并删除，且无法恢复。若只是离开了，可以改为“已离世”或“已送养”。",
+		title: "删除" + (form.value.name || "TA") + "的档案？",
+		content:
+			"全部健康记录、照片和提醒会一并删除，且无法恢复。若只是离开了，可以改为“已离世”或“已送养”。",
 		confirmText: "删除",
 		confirmColor: "#d9534f",
 		success: async (r) => {
 			if (!r.confirm) return;
 			try {
 				await deletePet(petId.value);
+				ready.value = false;
 				uni.removeStorageSync(key());
 				selectedPet.value = 0;
 				await refresh();
@@ -260,8 +487,9 @@ function removePet() {
 }
 onLoad(async (opts) => {
 	petId.value = Number(opts?.petId || 0);
-	await refresh();
+	const draft = uni.getStorageSync(key());
 	if (petId.value) {
+		await refresh();
 		const p = visiblePets.value.find((p) => p.id === petId.value);
 		if (p) {
 			status.value = p.status || 0;
@@ -274,8 +502,12 @@ onLoad(async (opts) => {
 				birthday: p.birthday || "",
 				arriveDate: p.arriveDate || "",
 				gender: p.gender,
-				neutered: p.neutered
+				neutered: p.neutered ?? 2
 			};
+			if (editing.value && draft && typeof draft === "object") {
+				for (const field of Object.keys(form.value))
+					if (draft[field] !== undefined) form.value[field] = draft[field];
+			}
 			step.value = 2;
 		}
 	} else if (opts?.species !== undefined || opts?.breed) {
@@ -286,66 +518,536 @@ onLoad(async (opts) => {
 			avatar: opts.photo ? decodeURIComponent(opts.photo) : ""
 		};
 		step.value = 2;
-	} else {
-		const draft = uni.getStorageSync(key());
-		if (draft?.name?.trim()) {
-			form.value = draft;
-			step.value = 2;
-		}
+	} else if (draft && typeof draft === "object") {
+		for (const field of Object.keys(form.value))
+			if (draft[field] !== undefined) form.value[field] = draft[field];
+		localPhoto.value = draft._photo || "";
+		step.value = draft._step === 1 ? 1 : draft._step === 2 || draft.name?.trim() ? 2 : 1;
 	}
+	ready.value = true;
+});
+onResize((e) => {
+	windowWidth.value = Math.min(e.size.windowWidth, 480);
+});
+onBackPress(() => {
+	if (step.value === 2 && !editing.value) {
+		goBack();
+		return true;
+	}
+	return false;
 });
 </script>
+
 <style scoped>
-.intro {
-	margin: 8px 0 20px;
+.pet-profile {
+	--ink: #191e2c;
+	--muted: #858791;
+	--green: #52b58b;
+	width: 100%;
+	max-width: 480px;
+	min-height: 100vh;
+	margin: 0 auto;
+	padding: 0 0 calc(100 * var(--u) + env(safe-area-inset-bottom));
+	background: #fafaf9;
+	color: var(--ink);
+	font-size: calc(30 * var(--u));
+	line-height: 1.4;
+}
+.profile-header {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	height: calc(var(--header-top) + 64 * var(--u));
+	padding: var(--header-top) calc(40 * var(--u)) 0;
+	gap: calc(31 * var(--u));
+}
+.pet-profile button {
+	box-sizing: border-box;
+	padding: 0;
+	margin: 0;
+	border: 0;
+	font-size: inherit;
+	font-family: inherit;
+	line-height: inherit;
+	color: inherit;
+	background: transparent;
+}
+.pet-profile button::after {
+	border: 0;
+}
+.pet-profile .profile-back {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: calc(28 * var(--u));
+	height: calc(64 * var(--u));
+	flex-shrink: 0;
+	border-radius: 0;
+	overflow: visible;
+}
+.back-arrow {
+	width: calc(27 * var(--u));
+	height: calc(27 * var(--u));
+	border-left: calc(4 * var(--u)) solid var(--ink);
+	border-bottom: calc(4 * var(--u)) solid var(--ink);
+	transform: rotate(45deg);
+	border-radius: calc(2 * var(--u));
+}
+.profile-title {
+	font-size: calc(42 * var(--u));
+	font-weight: 650;
+	white-space: nowrap;
+}
+.profile-progress {
+	position: relative;
+	display: flex;
+	flex-direction: row;
+	justify-content: space-between;
+	width: calc(520 * var(--u));
+	height: calc(116 * var(--u));
+	margin: calc(68 * var(--u)) auto 0;
+}
+.progress-step {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	width: calc(126 * var(--u));
+	color: var(--muted);
+}
+.step-number {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: calc(60 * var(--u));
+	height: calc(60 * var(--u));
+	border-radius: 50%;
+	background: #e9e9e9;
+	font-size: calc(36 * var(--u));
+	font-weight: 500;
+	color: var(--muted);
+}
+.active .step-number,
+.details-heading .step-number {
+	background: var(--green);
+	color: #fff;
+}
+.step-label {
+	margin-top: calc(12 * var(--u));
+	font-size: calc(30 * var(--u));
+	font-weight: 600;
+	white-space: nowrap;
+}
+.active .step-label {
+	color: var(--green);
+}
+.progress-track {
+	position: absolute;
+	top: calc(27 * var(--u));
+	left: calc(104 * var(--u));
+	right: calc(104 * var(--u));
+	height: calc(7 * var(--u));
+	border-radius: calc(4 * var(--u));
+	overflow: hidden;
+	background: #d8d8d8;
+}
+.progress-fill {
+	width: 50%;
+	height: 100%;
+	background: var(--green);
+}
+.species-heading {
+	display: block;
+	margin: calc(60 * var(--u)) calc(40 * var(--u)) 0;
+	font-size: calc(46 * var(--u));
+	line-height: calc(72 * var(--u));
+	font-weight: 700;
+	white-space: nowrap;
 }
 .species-grid {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 12px;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: calc(21 * var(--u)) calc(18 * var(--u));
+	margin: calc(30 * var(--u)) calc(32 * var(--u)) 0;
 }
-.species-option {
-	flex-direction: column;
-	gap: 10px;
-	height: 115px;
-	margin: 0;
-	border: 1px solid transparent;
-}
-.species-option.chosen {
-	border-color: #48aa7b;
-	background: #eff7ee;
-}
-.species-symbol {
-	font-size: 38px;
-}
-.avatar-picker {
+.pet-profile .species-card {
 	position: relative;
-	width: 106px;
-	margin: 20px auto;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	height: calc(316 * var(--u));
+	border: calc(3 * var(--u)) solid transparent;
+	border-radius: calc(30 * var(--u));
+	background: #fff;
+	box-shadow: 0 calc(4 * var(--u)) calc(20 * var(--u)) #29352e03;
 }
-.delete-btn {
-	margin-top: 10px;
-	color: #d9534f;
-	border-color: #f0c9c7;
+.pet-profile .species-card.chosen {
+	border-color: #4cb587;
 }
-.avatar-picker > image {
-	width: 106px;
-	height: 106px;
-	border-radius: 50%;
-	border: 4px solid white;
+.species-photo {
+	display: block;
+	width: calc(232 * var(--u));
+	max-width: 100%;
+	height: calc(235 * var(--u));
+	margin-top: calc(19 * var(--u));
 }
-.avatar-picker > view {
+.species-name {
+	display: block;
+	margin-top: calc(4 * var(--u));
+	font-size: calc(31 * var(--u));
+	line-height: calc(48 * var(--u));
+	font-weight: 650;
+}
+.species-check {
 	position: absolute;
-	bottom: 0;
-	right: 0;
-	background: #48aa7b;
-	width: 34px;
-	height: 34px;
-	border: 3px solid white;
+	top: calc(20 * var(--u));
+	right: calc(17 * var(--u));
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: calc(44 * var(--u));
+	height: calc(44 * var(--u));
+	background: var(--green);
 	border-radius: 50%;
+}
+.check-mark {
+	width: calc(21 * var(--u));
+	height: calc(12 * var(--u));
+	margin-top: calc(-5 * var(--u));
+	border-left: calc(4 * var(--u)) solid white;
+	border-bottom: calc(4 * var(--u)) solid white;
+	transform: rotate(-45deg);
+}
+.pet-profile .species-note {
+	display: block;
+	width: calc(100% - 64 * var(--u));
+	margin: calc(30 * var(--u)) auto 0;
+	line-height: calc(44 * var(--u));
+	font-size: calc(29 * var(--u));
+	color: var(--muted);
+	white-space: nowrap;
+}
+.pet-profile .profile-primary {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: #fff;
+	background: #52b58b;
+	font-size: calc(36 * var(--u));
+	font-weight: 650;
+	letter-spacing: calc(1 * var(--u));
+}
+.pet-profile .next-button {
+	height: calc(98 * var(--u));
+	margin: calc(58 * var(--u)) calc(40 * var(--u)) 0;
+	border-radius: calc(52 * var(--u));
+}
+.profile-details {
+	padding-bottom: calc(46 * var(--u) + env(safe-area-inset-bottom));
+}
+.profile-details .profile-header {
+	gap: calc(60 * var(--u));
+}
+.details-intro {
+	margin: calc(68 * var(--u)) calc(40 * var(--u)) 0;
+}
+.details-heading {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: calc(20 * var(--u));
+	font-size: calc(42 * var(--u));
+	font-weight: 650;
+	line-height: calc(70 * var(--u));
+}
+.details-heading .step-number {
+	width: calc(70 * var(--u));
+	height: calc(70 * var(--u));
+	font-size: calc(36 * var(--u));
+	flex-shrink: 0;
+}
+.details-subtitle {
+	display: block;
+	margin-top: calc(14 * var(--u));
+	font-size: calc(27 * var(--u));
+	line-height: calc(40 * var(--u));
+	color: #797d88;
+	white-space: nowrap;
+}
+.pet-profile .avatar-picker {
+	position: relative;
+	display: block;
+	width: calc(270 * var(--u));
+	height: calc(270 * var(--u));
+	margin: calc(26 * var(--u)) auto calc(27 * var(--u));
+	border: calc(2 * var(--u)) solid #e6e8eb;
+	padding: calc(8 * var(--u));
+	border-radius: 50%;
+	overflow: visible;
+	background: #fafffe;
+}
+.avatar-photo {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+}
+.avatar-camera {
+	position: absolute;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	right: calc(2 * var(--u));
+	bottom: calc(3 * var(--u));
+	width: calc(82 * var(--u));
+	height: calc(82 * var(--u));
+	border: calc(7 * var(--u)) solid white;
+	border-radius: 50%;
+	background: var(--green);
+}
+.avatar-camera image {
+	width: calc(38 * var(--u));
+	height: calc(38 * var(--u));
+}
+.profile-fields {
+	display: flex;
+	flex-direction: column;
+	gap: calc(23 * var(--u));
+	margin: 0 calc(31 * var(--u));
+}
+.profile-field {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	width: 100%;
+	height: calc(125 * var(--u));
+	padding: calc(24 * var(--u)) calc(26 * var(--u)) calc(24 * var(--u)) calc(32 * var(--u));
+	border: calc(1 * var(--u)) solid #f2f2f4;
+	border-radius: calc(26 * var(--u));
+	background: #fff;
+}
+.field-label {
+	flex-shrink: 0;
+	width: calc(225 * var(--u));
+	font-size: calc(30 * var(--u));
+	line-height: 1.4;
+	font-weight: 600;
+	white-space: nowrap;
+}
+.field-required {
+	color: #d63636;
+	margin-left: calc(5 * var(--u));
+}
+.field-optional {
+	color: #797d88;
+	font-size: calc(26 * var(--u));
+	font-weight: 400;
+}
+.field-control {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	justify-content: space-between;
+	gap: calc(10 * var(--u));
+	width: 100%;
+	min-width: 0;
+	height: calc(77 * var(--u));
+	padding: 0 calc(24 * var(--u));
+	border: calc(2 * var(--u)) solid #e9ebef;
+	border-radius: calc(18 * var(--u));
+	background: #fafafa;
+	font-size: calc(32 * var(--u));
+	line-height: 1.3;
+}
+.field-picker {
+	display: block;
+	flex: 1;
+	min-width: 0;
+}
+.profile-input {
+	display: flex;
+	align-items: center;
+	flex: 1;
+	min-width: 0;
+	width: 100%;
+	height: 100%;
+	font-size: calc(32 * var(--u));
+	line-height: normal;
+	color: var(--ink);
+}
+.profile-placeholder {
+	color: #a0a2aa;
+	font-size: calc(28 * var(--u));
+}
+.nickname-control {
+	flex: 1;
+}
+.pet-profile .clear-name {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: calc(32 * var(--u));
+	height: calc(60 * var(--u));
+	flex-shrink: 0;
+	overflow: visible;
+}
+.clear-cross {
+	position: relative;
+	width: calc(24 * var(--u));
+	height: calc(24 * var(--u));
+}
+.clear-cross::before,
+.clear-cross::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 0;
+	width: 100%;
+	height: calc(3 * var(--u));
+	border-radius: calc(2 * var(--u));
+	background: #9b9da5;
+	transform: rotate(45deg);
+}
+.clear-cross::after {
+	transform: rotate(-45deg);
+}
+.down-arrow {
+	width: calc(16 * var(--u));
+	height: calc(16 * var(--u));
+	margin: calc(-7 * var(--u)) calc(4 * var(--u)) 0 0;
+	border-right: calc(3 * var(--u)) solid #858992;
+	border-bottom: calc(3 * var(--u)) solid #858992;
+	transform: rotate(45deg);
+}
+.breed-controls {
+	display: flex;
+	flex-direction: row;
+	flex: 1;
+	min-width: 0;
+	gap: calc(18 * var(--u));
+}
+.breed-input {
+	flex: 1;
+}
+.pet-profile .breed-camera {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: calc(82 * var(--u));
+	height: calc(77 * var(--u));
+	border-radius: calc(18 * var(--u));
+	background: #f4f5f6;
+	flex-shrink: 0;
+}
+.breed-camera image {
+	width: calc(40 * var(--u));
+	height: calc(40 * var(--u));
+}
+.date-control {
+	background: #fff;
+}
+.calendar-icon {
+	width: calc(32 * var(--u));
+	height: calc(36 * var(--u));
+}
+.profile-choices {
+	display: flex;
+	flex-direction: row;
+	flex: 1;
+	min-width: 0;
+	gap: calc(18 * var(--u));
+}
+.pet-profile .profile-choice {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 	justify-content: center;
+	flex: 1;
+	min-width: 0;
+	height: calc(77 * var(--u));
+	gap: calc(16 * var(--u));
+	border: calc(2 * var(--u)) solid #e9ebef;
+	border-radius: calc(18 * var(--u));
+	font-size: calc(28 * var(--u));
+	white-space: nowrap;
+}
+.pet-profile .profile-choice.selected {
+	border-color: transparent;
+	color: #3e9e74;
+	background: #f0f8f4;
+	font-weight: 600;
+}
+.choice-radio {
+	width: calc(33 * var(--u));
+	height: calc(33 * var(--u));
+	flex-shrink: 0;
+	border: calc(2.5 * var(--u)) solid #92969f;
+	border-radius: 50%;
+	background: #fff;
+}
+.selected .choice-radio {
+	border: calc(10 * var(--u)) solid #48ad81;
+}
+.profile-choice:first-child {
+	flex: 1.1;
+}
+.neutered-choices .profile-choice {
+	gap: calc(14 * var(--u));
+	font-size: calc(27 * var(--u));
+}
+.neutered-choices .profile-choice:last-child {
+	flex: 0.85;
+}
+.pet-profile .save-button {
+	height: calc(108 * var(--u));
+	margin: calc(36 * var(--u)) calc(36 * var(--u)) 0;
+	border-radius: calc(23 * var(--u));
+}
+.pet-profile .profile-primary[disabled] {
+	opacity: 0.6;
+}
+.save-failure {
+	display: flex;
+	flex-direction: row;
+	gap: 9px;
+	align-items: flex-start;
+	background: #fff5d9;
+	color: #7b682d;
+	border-radius: 12px;
+	margin: 4px calc(30 * var(--u)) 12px;
+	padding: 11px;
+}
+.save-failure text {
+	display: block;
+	font-size: 13px;
+}
+.save-failure .failure-title {
+	font-weight: 650;
+}
+.profile-message {
+	margin: calc(24 * var(--u)) calc(40 * var(--u)) 0;
+	color: #c25045;
+	font-size: calc(27 * var(--u));
+}
+.profile-status {
+	padding: calc(30 * var(--u));
+	margin: calc(24 * var(--u)) calc(31 * var(--u)) 0;
+	background: #fff;
+	border-radius: calc(26 * var(--u));
+}
+.profile-status .profile-choices {
+	margin-top: calc(18 * var(--u));
+}
+.status-note {
+	display: block;
+	margin-top: calc(18 * var(--u));
+	color: var(--muted);
+	font-size: calc(24 * var(--u));
+}
+.pet-profile .delete-button {
+	margin: calc(24 * var(--u)) auto 0;
+	color: #d9534f;
+	font-size: calc(28 * var(--u));
 }
 </style>

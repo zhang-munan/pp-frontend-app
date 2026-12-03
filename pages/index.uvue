@@ -1,143 +1,209 @@
 <template>
-	<MPage title="今日">
-		<view class="greeting m-row"
-			><image
-				class="m-avatar"
-				:src="user.info.value?.avatarUrl || asset('profile-avatar.jpg')"
-				mode="aspectFill"
-			/><view class="m-grow"
-				><view class="m-sub">{{ dateLabel }}</view
-				><view class="greeting-title"
-					>{{ greet }}，{{
-						guest ? "欢迎来到毛与叶" : `今天有${today.total}件小事`
-					}}</view
-				></view
-			><button class="message m-plain" aria-label="消息中心" @tap="open('notifications')">
-				<view class="message-icon"
-					><MIcon name="bell" color="muted" :size="24" /><view
-						v-if="unread > 0"
-						class="message-dot" /></view
-				><text>消息中心</text>
-			</button></view
-		>
-		<view v-if="guest" class="m-demo"
-			><text class="m-demo-label">游客示例 · 开始陪伴日常</text
-			><button class="m-plain" @tap="open('companion')">添加伙伴 ›</button></view
-		>
-		<view v-if="error" class="m-error" @tap="refresh">{{ error }} · 点击重试</view>
-		<view class="m-card today-card"
-			><view class="m-heading">今日待办</view
-			><view v-if="loading" class="m-note">正在整理今天的小事…</view>
-			<view class="todo m-row" v-for="p in waterItems" :key="'p' + p.id"
-				><image
-					class="m-photo todo-image"
-					:src="photo(p)"
-					mode="aspectFill"
-					@tap="plantDetail(p.id)"
-				/><view class="m-grow"
-					><view class="m-name"
-						>{{ p.name }}<text v-if="p.speciesName"> · {{ p.speciesName }}</text></view
-					><view class="m-sub">{{ waterText(p) }}</view></view
-				><button
-					class="m-button small"
-					:disabled="pending.includes(p.id)"
-					@tap="waterPlants([p])"
+	<MPage title="今日" class="today-page" :class="{ 'guest-page': guest }" :fixed-nav="false">
+		<template v-if="guest">
+			<view class="guest-hero">
+				<image
+					class="guest-hero-art"
+					:src="asset('ui-audit/guest-hero.webp')"
+					mode="widthFix"
+				/>
+				<view class="guest-intro">
+					<view class="guest-badge"><MIcon name="leaf" :size="13" />游客体验</view>
+					<text>无需登录，先体验</text><text>记录美好的陪伴时光</text>
+				</view>
+			</view>
+			<view class="guest-copy">
+				<view>让陪伴，从这里开始</view>
+				<text>记录毛孩子与绿叶子的每一天</text>
+			</view>
+			<view class="guest-actions">
+				<button class="m-button full" @tap="open('companion')">
+					<MIcon name="plus" color="white" :size="18" />添加第一个小伙伴
+				</button>
+				<button
+					class="m-button outline full"
+					@tap="open('plant-guide-list')"
 				>
-					<MIcon name="water" color="white" :size="15" />浇水
-				</button></view
-			>
-			<view class="todo m-row" v-for="h in healthItems" :key="'h' + h.id"
+					<MIcon name="leaf" :size="18" />先逛逛养护攻略 ›
+				</button>
+			</view>
+			<image
+				class="guest-footer"
+				:src="guestFooter"
+				mode="scaleToFill"
+				@error="guestFooter = '/static/maoyu/ui-audit/guest-footer.webp'"
+			/>
+		</template>
+		<template v-else>
+			<view class="greeting m-row"
 				><image
-					class="m-photo todo-image"
-					:src="h.petAvatar || asset('cat-avatar.jpg')"
+					class="m-avatar"
+					:src="user.info.value?.avatarUrl || asset('profile-avatar.jpg')"
 					mode="aspectFill"
 				/><view class="m-grow"
-					><view class="m-name">{{ h.petName }}</view
-					><view class="m-sub"
-						>{{ h.itemName }}
-						{{
-							h.daysLeft > 0
-								? "还有" + h.daysLeft + "天"
-								: h.daysLeft === 0
-									? "今天到期"
-									: "已超期"
-						}}</view
+					><view class="m-sub">{{ dateLabel }}</view
+					><view class="greeting-title"
+						>{{ greet }}，今天有{{ today.total }}件小事</view
 					></view
-				><button
-					class="m-button outline small"
-					@tap="open('pet-records', `petId=${h.petId}&type=${h.type}`)"
+				><button class="message m-plain" aria-label="消息中心" @tap="open('notifications')">
+					<view class="message-icon"
+						><MIcon name="bell" color="muted" :size="24" /><view
+							v-if="unread > 0"
+							class="message-dot" /></view
+					><text>消息中心</text>
+				</button></view
+			>
+			<view v-if="error" class="m-error" @tap="refresh">{{ error }} · 点击重试</view>
+			<view class="m-card today-card"
+				><view class="m-heading">今日待办</view
+				><view v-if="loading" class="m-note">正在整理今天的小事…</view>
+				<view class="todo m-row" v-for="p in waterItems" :key="'p' + p.id"
+					><image
+						class="m-photo todo-image"
+						:src="photo(p)"
+						mode="aspectFill"
+						@tap="plantDetail(p.id)"
+					/><view class="m-grow"
+						><view class="m-name"
+							>{{ p.name
+							}}<text v-if="p.speciesName"> · {{ p.speciesName }}</text></view
+						><view class="m-sub">{{ waterText(p) }}</view></view
+					><button
+						class="m-button small"
+						:disabled="pending.includes(p.id)"
+						@tap="waterPlants([p])"
+					>
+						<MIcon name="water" color="white" :size="15" />浇水
+					</button></view
 				>
-					去看看
-				</button></view
-			>
-			<view class="todo m-row" v-for="f in fertilizeItems" :key="'f' + f.id"
-				><image class="m-photo todo-image" :src="photo(f)" mode="aspectFill" @tap="plantDetail(f.id)" /><view
-					class="m-grow"
-					><view class="m-name">{{ f.name }}<text v-if="f.speciesName"> · {{ f.speciesName }}</text></view
-					><view class="m-sub">{{ f.overdueDays > 0 ? `施肥已超期 ${f.overdueDays} 天` : "今天该施肥啦" }}</view></view
-				><button class="m-button small soft" :disabled="busy === 'f' + f.id" @tap="fertilize(f.id)">
-					<MIcon name="leaf" color="amber" :size="15" />施肥
-				</button></view
-			>
-			<view class="todo m-row" v-for="d in doseItems" :key="'d' + d.healthId + d.time"
-				><image class="m-photo todo-image" :src="d.petAvatar || asset('cat-avatar.jpg')" mode="aspectFill" /><view
-					class="m-grow"
-					><view class="m-name">{{ d.petName }} · {{ d.time }}</view
-					><view class="m-sub">{{ d.itemName }}{{ d.dosage ? " " + d.dosage : "" }}</view></view
-				><button
-					class="m-button small"
-					:class="{ outline: d.taken }"
-					:disabled="busy === 'd' + d.healthId + d.time"
-					@tap="toggleDose(d)"
+				<view class="todo m-row" v-for="h in healthItems" :key="'h' + h.id"
+					><image
+						class="m-photo todo-image"
+						:src="h.petAvatar || asset('cat-avatar.jpg')"
+						mode="aspectFill"
+					/><view class="m-grow"
+						><view class="m-name">{{ h.petName }}</view
+						><view class="m-sub"
+							>{{ h.itemName }}
+							{{
+								h.daysLeft > 0
+									? "还有" + h.daysLeft + "天"
+									: h.daysLeft === 0
+										? "今天到期"
+										: "已超期"
+							}}</view
+						></view
+					><button
+						class="m-button outline small"
+						@tap="open('pet-records', `petId=${h.petId}&type=${h.type}`)"
+					>
+						去看看
+					</button></view
 				>
-					{{ d.taken ? "已服用" : "服药" }}
-				</button></view
-			>
-			<view class="todo m-row" v-for="c in checkinItems" :key="'c' + c.petId"
-				><image class="m-photo todo-image" :src="c.petAvatar || asset('cat-avatar.jpg')" mode="aspectFill" /><view
-					class="m-grow"
-					><view class="m-name">{{ c.petName }}</view
-					><view class="m-sub">今天还没打卡，记一下 TA 的日常吧</view></view
-				><button class="m-button outline small" @tap="open('health-form', `petId=${c.petId}&type=5`)">
-					去打卡
-				</button></view
-			>
-			<view
-				v-if="!loading && !waterItems.length && !healthItems.length && !fertilizeItems.length && !doseItems.length && !checkinItems.length"
-				class="m-empty"
-				><MIcon name="check" :size="32" /><view class="m-sub"
-					>今天的小伙伴都照顾好啦</view
+				<view class="todo m-row" v-for="f in fertilizeItems" :key="'f' + f.id"
+					><image
+						class="m-photo todo-image"
+						:src="photo(f)"
+						mode="aspectFill"
+						@tap="plantDetail(f.id)"
+					/><view class="m-grow"
+						><view class="m-name"
+							>{{ f.name
+							}}<text v-if="f.speciesName"> · {{ f.speciesName }}</text></view
+						><view class="m-sub">{{
+							f.overdueDays > 0 ? `施肥已超期 ${f.overdueDays} 天` : "今天该施肥啦"
+						}}</view></view
+					><button
+						class="m-button small soft"
+						:disabled="busy === 'f' + f.id"
+						@tap="fertilize(f.id)"
+					>
+						<MIcon name="leaf" color="amber" :size="15" />施肥
+					</button></view
+				>
+				<view class="todo m-row" v-for="d in doseItems" :key="'d' + d.healthId + d.time"
+					><image
+						class="m-photo todo-image"
+						:src="d.petAvatar || asset('cat-avatar.jpg')"
+						mode="aspectFill"
+					/><view class="m-grow"
+						><view class="m-name">{{ d.petName }} · {{ d.time }}</view
+						><view class="m-sub"
+							>{{ d.itemName }}{{ d.dosage ? " " + d.dosage : "" }}</view
+						></view
+					><button
+						class="m-button small"
+						:class="{ outline: d.taken }"
+						:disabled="busy === 'd' + d.healthId + d.time"
+						@tap="toggleDose(d)"
+					>
+						{{ d.taken ? "已服用" : "服药" }}
+					</button></view
+				>
+				<view class="todo m-row" v-for="c in checkinItems" :key="'c' + c.petId"
+					><image
+						class="m-photo todo-image"
+						:src="c.petAvatar || asset('cat-avatar.jpg')"
+						mode="aspectFill"
+					/><view class="m-grow"
+						><view class="m-name">{{ c.petName }}</view
+						><view class="m-sub">今天还没打卡，记一下 TA 的日常吧</view></view
+					><button
+						class="m-button outline small"
+						@tap="open('health-form', `petId=${c.petId}&type=5`)"
+					>
+						去打卡
+					</button></view
+				>
+				<view
+					v-if="
+						!loading &&
+						!waterItems.length &&
+						!healthItems.length &&
+						!fertilizeItems.length &&
+						!doseItems.length &&
+						!checkinItems.length
+					"
+					class="m-empty"
+					><MIcon name="check" :size="32" /><view class="m-sub"
+						>今天的小伙伴都照顾好啦</view
+					></view
+				>
+			</view>
+			<view class="m-card friends"
+				><view class="m-between"
+					><text class="m-heading">我的小伙伴</text
+					><button class="m-plain m-link" @tap="open('archives')">
+						全部 <MIcon name="chevron" color="muted" :size="14" /></button></view
+				><view class="friend-grid"
+					><view v-for="f in friends" :key="f.key" class="friend" @tap="visit(f)"
+						><image class="friend-image" :src="f.image" mode="aspectFill" /><view
+							class="friend-copy"
+							><view class="m-name">{{ f.name }}</view
+							><view class="m-sub">{{ f.sub }}</view></view
+						></view
+					></view
+				><view v-if="!friends.length && !loading" class="m-empty"
+					><image :src="asset('cat-leaves.png')" mode="aspectFit" /><view class="m-sub"
+						>给每一份陪伴，一个温暖的家</view
+					><button class="m-button full" @tap="open('companion')">
+						添加第一个小伙伴
+					</button></view
 				></view
 			>
-		</view>
-		<view class="m-card friends"
-			><view class="m-between"
-				><text class="m-heading">我的小伙伴</text
-				><button class="m-plain m-link" @tap="open('archives')">
-					全部 <MIcon name="chevron" color="muted" :size="14" /></button></view
-			><view class="friend-grid"
-				><view v-for="f in friends" :key="f.key" class="friend" @tap="visit(f)"
-					><image class="friend-image" :src="f.image" mode="aspectFill" /><view
-						class="friend-copy"
-						><view class="m-name">{{ f.name }}</view
-						><view class="m-sub">{{ f.sub }}</view></view
-					></view
-				></view
-			><view v-if="!friends.length && !loading" class="m-empty"
-				><image :src="asset('cat-leaves.png')" mode="aspectFit" /><view class="m-sub"
-					>给每一份陪伴，一个温暖的家</view
-				><button class="m-button full" @tap="open('companion')">
-					添加第一个小伙伴
-				</button></view
-			></view
-		>
-		<button class="m-banner m-plain ai-entry" @tap="open('ask')">
-			<MIcon name="chat" :size="32" /><text class="m-grow">养护问题，问问智慧助手</text
-			><MIcon name="chevron" :size="18" />
-		</button>
+			<button class="m-banner m-plain ai-entry" @tap="open('ask')">
+				<image
+					class="ai-entry-art"
+					:src="asset('today/assistant-leaf.webp')"
+					mode="aspectFit"
+				/>
+				<text class="m-grow">养护问题，问问智慧助手</text>
+				<view class="ai-entry-chevron" />
+			</button>
+		</template>
 		<MTabbar :active="0" /><view v-if="undoMessage" class="m-undo"
 			><text>{{ undoMessage }}</text
-			><button class="m-plain" @tap="undo">撤销</button></view
+			><button class="m-plain" :disabled="!!pending.length" @tap="undo">撤销</button></view
 		>
 	</MPage>
 </template>
@@ -150,7 +216,17 @@ import { addCare } from "@/api/plant";
 import { takeDose } from "@/api/pet";
 import type { DoseTodo } from "@/api/care";
 import { askSubscribe } from "@/utils/subscribe";
-import { useMaoyu, asset, photo, open, waterText, isDue, ageText, requireLogin } from "@/composables/maoyu";
+import {
+	useMaoyu,
+	asset,
+	photo,
+	open,
+	waterText,
+	isDue,
+	ageText,
+	requireLogin
+} from "@/composables/maoyu";
+const guestFooter = ref(asset("ui-audit/guest-footer.webp"));
 const {
 	user,
 	guest,
@@ -174,9 +250,7 @@ const dateLabel = new Date().toLocaleDateString("zh-CN", {
 });
 const hour = new Date().getHours(),
 	greet = hour < 12 ? "早上好" : hour < 18 ? "下午好" : "晚上好";
-const waterItems = computed(() =>
-	guest.value ? visiblePlants.value.slice(0, 1) : visiblePlants.value.filter(isDue)
-);
+const waterItems = computed(() => visiblePlants.value.filter(isDue));
 const healthItems = computed(() =>
 	guest.value
 		? [
@@ -264,6 +338,79 @@ function visit(f: any) {
 onShow(refresh);
 </script>
 <style scoped>
+.today-page {
+	padding-bottom: calc(74px + env(safe-area-inset-bottom));
+}
+.today-page.guest-page {
+	/* The artwork is 852 × 186 and scales to the full page width. */
+	--guest-footer-height: min(21.831vw, 104.79px);
+	display: flex;
+	flex-direction: column;
+	padding-bottom: var(--tabbar-height);
+	background: #f8f8f4;
+}
+.guest-hero {
+	position: relative;
+	margin: 0 -14px;
+}
+.guest-hero-art {
+	width: 100%;
+	display: block;
+}
+.guest-intro {
+	display: flex;
+	flex-direction: column;
+	position: absolute;
+	left: 14px;
+	top: 0;
+	color: #57665c;
+	font-size: 12px;
+	line-height: 1.6;
+}
+.guest-badge {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 4px;
+	align-self: flex-start;
+	border-radius: 16px;
+	background: #e8f0e7;
+	padding: 3px 8px;
+	margin-bottom: 6px;
+}
+.guest-copy {
+	text-align: center;
+	font-size: 25px;
+	font-weight: 700;
+	color: #25936b;
+}
+.guest-copy text {
+	font-size: 13px;
+	font-weight: 400;
+	color: #748077;
+}
+.guest-actions {
+	width: 82%;
+	align-self: center;
+	margin: 22px auto 8px;
+}
+.guest-actions .m-button {
+	gap: 6px;
+	margin: 0 0 9px;
+}
+.guest-footer {
+	display: block;
+	flex-shrink: 0;
+	width: calc(100% + 32px);
+	height: var(--guest-footer-height);
+	margin: 0 -16px;
+}
+@media (min-height: 760px) {
+	/* Fill spare space above the artwork without letting it overlap the buttons. */
+	.guest-footer {
+		margin-top: auto;
+	}
+}
 .greeting {
 	margin: 18px 0 12px;
 	gap: 12px;
@@ -357,9 +504,28 @@ onShow(refresh);
 }
 .ai-entry {
 	width: 100%;
+	min-height: 56px;
+	padding: 10px 16px 10px 14px;
+	gap: 12px;
 	text-align: left;
 	font-size: 14px;
-	margin-top: 14px;
+	background: #e9f2ea;
+	color: #16693e;
+	margin: 12px 0 0;
+}
+.ai-entry-art {
+	width: 37px;
+	height: 37px;
+	flex-shrink: 0;
+}
+.ai-entry-chevron {
+	width: 8px;
+	height: 8px;
+	margin-right: 1px;
+	border-top: 1.5px solid #16693e;
+	border-right: 1.5px solid #16693e;
+	transform: rotate(45deg);
+	flex-shrink: 0;
 }
 @media (max-width: 360px) {
 	.todo-image {

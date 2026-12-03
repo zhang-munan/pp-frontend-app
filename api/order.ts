@@ -175,10 +175,16 @@ export async function pollPaid(orderId: number, maxRetry = 10, interval = 2000):
 
 /** 微信支付：拿 code → 后端预下单 → 调起支付 → 轮询入账 */
 export async function wxPay(orderId: number) {
+  // #ifndef MP-WEIXIN
+  throw new Error('请在微信小程序中完成支付')
+  // #endif
+  // #ifdef MP-WEIXIN
   const code = await wxLoginCode()
+  if (!code) throw new Error('微信登录失败，请重试')
   const params = (await payOrder(orderId, PAY_METHOD.WECHAT, code)) as WxPayParams
   await requestWxPayment(params)
   return pollPaid(orderId)
+  // #endif
 }
 
 /** 开发环境模拟支付 */

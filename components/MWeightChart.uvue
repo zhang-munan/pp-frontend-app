@@ -1,0 +1,107 @@
+<template>
+	<view class="weight-plot">
+		<canvas v-if="chart.points.length" id="weight-canvas" type="2d" class="weight-canvas" />
+		<view v-else class="m-empty m-sub">当前范围暂无体重记录，试试其他时间范围</view>
+		<view class="chart-caption m-sub">{{ chart.startDate }} 至 {{ chart.endDate }} · {{ chart.points.length }} 条记录</view>
+		<view v-if="chart.points.length === 1" class="chart-caption m-sub">当前范围仅有 1 条记录，继续记录后可查看变化曲线</view>
+		<view v-if="drawError" class="chart-caption m-error" @tap="draw">图表加载失败，点击重试</view>
+	</view>
+</template>
+<script setup lang="ts">
+import { computed, getCurrentInstance, nextTick, onMounted, onBeforeUnmount, ref, watch } from "vue";
+import type { PetHealth } from "@/api/pet";
+import { dateKey } from "@/composables/maoyu";
+import { buildWeightChart, CHART_WIDTH, CHART_HEIGHT } from "@/utils/weight-chart";
+
+const props = defineProps<{ records: PetHealth[]; days: number; band: { min: number; max: number } | null }>();
+const chart = computed(() => buildWeightChart(props.records, props.days, props.band, dateKey()));
+const instance = getCurrentInstance();
+const drawError = ref(false);
+let mounted = false, version = 0;
+
+async function draw() {
+	if (!mounted) return;
+	const current = ++version;
+	drawError.value = false;
+	await nextTick();
+	if (!chart.value.points.length || !mounted) return;
+	const query = uni.createSelectorQuery();
+	if (instance?.proxy) query.in(instance.proxy);
+	query.select("#weight-canvas").fields({ node: true, size: true }, () => {}).exec((result: any) => {
+		if (!mounted || current !== version) return;
+		const target = result?.[0];
+		if (!target?.node || !target.width) {
+			drawError.value = true;
+			return;
+		}
+		try {
+			const canvas = target.node;
+			const dpr = uni.getSystemInfoSync().pixelRatio || 1;
+			canvas.width = target.width * dpr;
+			canvas.height = CHART_HEIGHT * dpr;
+			const ctx = canvas.getContext("2d");
+			ctx.scale((target.width * dpr) / CHART_WIDTH, dpr);
+			const c = chart.value;
+			ctx.clearRect(0, 0, CHART_WIDTH, CHART_HEIGHT);
+			if (c.band) {
+				ctx.fillStyle = "#e3f3e8";
+				ctx.fillRect(c.left, c.band.top, c.right - c.left, c.band.bottom - c.band.top);
+				ctx.fillStyle = "#48aa7b";
+				ctx.font = "10px sans-serif";
+				ctx.textAlign = "right";
+				ctx.fillText("参考区间", c.right - 4, c.band.top + 12);
+			}
+			ctx.font = "11px sans-serif";
+			ctx.fillStyle = "#818984";
+			ctx.textAlign = "left";
+			ctx.fillText("kg", 5, 16);
+			ctx.setLineDash([4, 4]);
+			ctx.strokeStyle = "#e3e8e2";
+			ctx.lineWidth = 1;
+			c.yTicks.forEach((tick) => {
+				ctx.beginPath();
+				ctx.moveTo(c.left, tick.y);
+				ctx.lineTo(c.right, tick.y);
+				ctx.stroke();
+				ctx.fillText(tick.label, 5, tick.y + 4);
+			});
+			ctx.setLineDash([]);
+			c.xTicks.forEach((tick, i) => {
+				ctx.textAlign = i === c.xTicks.length - 1 ? "right" : "center";
+				ctx.fillText(tick.label, tick.x, 201);
+			});
+			ctx.beginPath();
+			ctx.strokeStyle = "#48aa7b";
+			ctx.lineWidth = 2.5;
+			ctx.lineJoin = "round";
+			c.points.forEach((point, i) => i === 0 ? ctx.moveTo(point.x, point.y) : ctx.lineTo(point.x, point.y));
+			ctx.stroke();
+			c.points.forEach((point, i) => {
+				ctx.beginPath();
+				ctx.arc(point.x, point.y, 4, 0, Math.PI * 2);
+				ctx.fillStyle = "#48aa7b";
+				ctx.fill();
+				ctx.strokeStyle = "#ffffff";
+				ctx.lineWidth = 1;
+				ctx.stroke();
+				if (c.points.length <= 6 || i === 0 || i === c.points.length - 1) {
+					ctx.fillStyle = "#33453a";
+					ctx.textAlign = point.x > c.right - 20 ? "right" : "center";
+					ctx.fillText(String(point.value), point.x, point.y - 11);
+				}
+			});
+		} catch (e) {
+			drawError.value = true;
+		}
+	});
+}
+
+watch(chart, draw, { flush: "post" });
+onMounted(() => { mounted = true; draw(); });
+onBeforeUnmount(() => { mounted = false; version++; });
+</script>
+<style scoped>
+.weight-plot { width: 100%; }
+.weight-canvas { width: 100%; height: 220px; }
+.chart-caption { text-align: center; font-size: 12px; margin-bottom: 10px; }
+</style>

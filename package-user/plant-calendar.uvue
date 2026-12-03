@@ -1,12 +1,12 @@
 <template>
-	<MPage title="养护日历" back>
+	<MPage title="养护日历" back layout="care-design-page">
 		<view v-if="guest" class="m-card m-empty"
 			><MIcon name="calendar" :size="40" /><view class="m-name">登录后查看养护日历</view
 			><view class="m-sub">浇水、施肥计划会按季节自动排进日历</view
 			><button class="m-button full" @tap="login">去登录</button></view
 		>
 		<template v-else
-			><view class="m-card"
+			><view class="m-card calendar-card"
 				><view class="m-between"
 					><button class="m-plain nav" aria-label="上个月" @tap="shift(-1)">
 						<MIcon name="back" color="muted" :size="16" /></button
@@ -20,8 +20,9 @@
 						v-for="c in cells"
 						:key="c.key"
 						class="m-plain cell"
+						:class="{ blank: !c.day }"
 						:disabled="!c.day"
-						@tap="c.day && (selected = c.date)"
+						@tap="selectDay(c.date)"
 					>
 						<text
 							class="day"
@@ -33,17 +34,19 @@
 								:key="d.t"
 								class="dot"
 								:class="{ ring: !d.done }"
-								:style="{ borderColor: COLORS[d.t], background: d.done ? COLORS[d.t] : 'transparent' }"
+								:style="{
+									borderColor: COLORS[d.t],
+									background: d.done ? COLORS[d.t] : 'transparent'
+								}"
 						/></view></button
 				></view>
-				<view class="legend"
-					><view v-for="t in [0, 1, 2, 5, 3]" :key="t" class="m-row"
-						><view class="dot" :style="{ background: COLORS[t], borderColor: COLORS[t] }" /><text>{{
-							CARE_TYPE_NAMES[t]
-						}}</text></view
-					><view class="m-row"><view class="dot ring" /><text>计划</text></view></view
-				></view
-			>
+				<view class="legend">
+					<view v-for="t in [0, 1, 2, 5]" :key="t" class="m-row">
+						<image class="legend-icon" :src="legendIcon(t)" mode="aspectFit" />
+						<text>{{ CARE_TYPE_NAMES[t] }}</text>
+					</view>
+				</view>
+			</view>
 			<view v-if="filterPlant" class="m-between filter"
 				><text class="m-sub">只看「{{ filterPlant.name }}」</text
 				><button class="m-plain m-link" @tap="clearFilter">查看全部 ›</button></view
@@ -52,13 +55,27 @@
 			<view v-if="loading" class="m-note">正在加载…</view>
 			<view v-else-if="error" class="m-error" @tap="load">{{ error }} · 点击重试</view>
 			<template v-else
-				><view v-for="p in dayPlans" :key="'p' + p.plantId + '-' + p.type" class="m-card m-row task"
-					><image class="task-photo m-photo" :src="photo(p)" mode="aspectFill" /><view class="m-grow"
-						><view class="m-name">{{ p.plantName }}{{ p.speciesName ? " · " + p.speciesName : "" }}</view
+				><view
+					v-for="p in dayPlans"
+					:key="'p' + p.plantId + '-' + p.type"
+					class="m-card m-row task"
+					><image
+						class="task-photo m-photo"
+						:src="taskCover(p)"
+						mode="aspectFill"
+						@error="failedPhotos[p.plantId] = true"
+					/><view class="m-grow"
+						><view class="m-name"
+							>{{ p.plantName }}{{ p.speciesName ? " · " + p.speciesName : "" }}</view
 						><view class="m-row type"
-							><MIcon :name="p.type === 0 ? 'water' : 'leaf'" :color="p.type === 0 ? 'green' : 'amber'" :size="16" /><text
-								>{{ CARE_TYPE_NAMES[p.type] }}</text
-							><text v-if="p.overdueDays" class="m-red">已超期 {{ p.overdueDays }} 天</text></view
+							><MIcon
+								:name="p.type === 0 ? 'water' : 'leaf'"
+								:color="p.type === 0 ? 'green' : 'amber'"
+								:size="16"
+							/><text>{{ CARE_TYPE_NAMES[p.type] }}</text
+							><text v-if="p.overdueDays" class="m-red"
+								>已超期 {{ p.overdueDays }} 天</text
+							></view
 						></view
 					><button
 						v-if="p.date === today"
@@ -67,17 +84,29 @@
 						@tap="complete(p)"
 					>
 						完成</button
-					><text v-else class="m-sub">待完成</text></view
+					><text v-else class="m-sub task-status">待完成</text></view
 				><view v-for="r in dayRecords" :key="'r' + r.id" class="m-card m-row task done"
-					><image class="task-photo m-photo" :src="r.photo || photo(r)" mode="aspectFill" /><view class="m-grow"
-						><view class="m-name">{{ r.plantName }}{{ r.speciesName ? " · " + r.speciesName : "" }}</view
+					><image
+						class="task-photo m-photo"
+						:src="failedRecords[r.id] ? taskCover(r) : r.photo || taskCover(r)"
+						@error="recordImageError(r.id, r.plantId)"
+						mode="aspectFill"
+					/><view class="m-grow"
+						><view class="m-name"
+							>{{ r.plantName }}{{ r.speciesName ? " · " + r.speciesName : "" }}</view
 						><view class="m-row type"
-							><view class="dot" :style="{ background: COLORS[r.type], borderColor: COLORS[r.type] }" /><text
-								>{{ CARE_TYPE_NAMES[r.type] }}{{ r.milestone ? " · " + r.milestone : "" }}</text
+							><view
+								class="dot"
+								:style="{ background: COLORS[r.type], borderColor: COLORS[r.type] }"
+							/><text
+								>{{ CARE_TYPE_NAMES[r.type]
+								}}{{ r.milestone ? " · " + r.milestone : "" }}</text
 							></view
 						><view v-if="r.remark" class="m-sub">{{ r.remark }}</view></view
 					><text class="m-green">已完成</text></view
-				><view v-if="!dayPlans.length && !dayRecords.length" class="m-note">这一天没有养护安排</view></template
+				><view v-if="!dayPlans.length && !dayRecords.length" class="m-note"
+					>这一天没有养护安排</view
+				></template
 			>
 			<view v-if="choosing" class="m-card"
 				><text class="m-label">为哪盆植物记录？</text
@@ -94,13 +123,15 @@
 					>还没有在养的植物</view
 				></view
 			>
-			<button class="m-button full" @tap="addTask">
-				<MIcon name="plus" color="white" :size="18" />记录养护
+			<button class="m-button full add-task" @tap="addTask">
+				<MIcon name="plus" color="white" :size="18" />添加养护任务
 			</button></template
 		>
 		<view v-if="undoMessage" class="m-undo"
 			><text>{{ undoMessage }}</text
-			><button class="m-plain" :disabled="!!pending.length" @tap="undoAndReload">撤销</button></view
+			><button class="m-plain" :disabled="!!pending.length" @tap="undoAndReload">
+				撤销
+			</button></view
 		>
 	</MPage>
 </template>
@@ -108,10 +139,29 @@
 import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
-import { careCalendar, addCare, CARE_TYPE_NAMES, type CareCalendar, type CalendarPlan } from "@/api/plant";
-import { useMaoyu, photo, open, login, dateKey } from "@/composables/maoyu";
+import {
+	careCalendar,
+	addCare,
+	CARE_TYPE_NAMES,
+	type CareCalendar,
+	type CalendarPlan
+} from "@/api/plant";
+import { useMaoyu, photo, open, login, dateKey, asset } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
 const COLORS = ["#48aa7b", "#f0b429", "#b07a55", "#8b8ff0", "#9aa39d", "#f08a3c"];
+const legendNames: Record<number, string> = { 0: "water", 1: "fertilize", 2: "repot", 5: "sun" };
+const legendIcon = (t: number) => asset("care-design/calendar-" + legendNames[t] + ".webp");
+const failedPhotos = ref<Record<number, boolean>>({});
+const failedRecords = ref<Record<number, boolean>>({});
+function taskCover(p: { plantId: number; avatar?: string; speciesName?: string }) {
+	if (!failedPhotos.value[p.plantId] && p.avatar) return photo(p);
+	if (/龟背竹/.test(p.speciesName || "")) return asset("care-design/water-photo.webp");
+	return photo({ speciesName: p.speciesName });
+}
+function recordImageError(id: number, plantId: number) {
+	if (failedRecords.value[id]) failedPhotos.value[plantId] = true;
+	failedRecords.value[id] = true;
+}
 const WEEK = ["一", "二", "三", "四", "五", "六", "日"];
 const { guest, visiblePlants, refresh, waterPlants, pending, undo, undoMessage } = useMaoyu(),
 	today = dateKey(),
@@ -131,7 +181,6 @@ const monthLabel = computed(() => {
 	return `${y}年${Number(m)}月`;
 });
 const selectedLabel = computed(() => {
-	if (selected.value === today) return "今天";
 	const [, m, d] = selected.value.split("-");
 	return `${Number(m)}月${Number(d)}日`;
 });
@@ -149,25 +198,36 @@ const cells = computed(() => {
 function dots(date: string) {
 	const d = date ? data.value?.days[date] : undefined;
 	if (!d) return [];
-	return [...new Set([...d.done, ...d.todo])].slice(0, 4).map((t) => ({ t, done: !d.todo.includes(t) }));
+	return [...new Set([...d.done, ...d.todo])]
+		.slice(0, 4)
+		.map((t) => ({ t, done: !d.todo.includes(t) }));
 }
 const dayPlans = computed(() => data.value?.plans.filter((p) => p.date === selected.value) || []);
 const dayRecords = computed(
 	() => data.value?.records.filter((r) => r.occurDate === selected.value && r.type !== 4) || []
 );
+let requestId = 0;
 async function load() {
 	if (guest.value) return;
+	const request = ++requestId;
 	loading.value = true;
 	error.value = "";
 	try {
-		data.value = await careCalendar(month.value, plantId.value || undefined);
+		const result = await careCalendar(month.value, plantId.value || undefined);
+		if (request === requestId) data.value = result;
 	} catch (e) {
-		error.value = errorMessage(e);
+		if (request === requestId) error.value = errorMessage(e);
 	} finally {
-		loading.value = false;
+		if (request === requestId) loading.value = false;
 	}
 }
+function selectDay(date: string) {
+	if (!date) return;
+	selected.value = date;
+	choosing.value = false;
+}
 function shift(n: number) {
+	choosing.value = false;
 	const [y, m] = month.value.split("-").map(Number);
 	const d = new Date(y, m - 1 + n, 1);
 	month.value = dateKey(d).slice(0, 7);
@@ -202,9 +262,13 @@ async function undoAndReload() {
 }
 function addFor(id: number) {
 	choosing.value = false;
-	open("plant-care-form", "plantId=" + id + "&type=1");
+	open("plant-care-form", "plantId=" + id + "&type=1&date=" + selected.value);
 }
 function addTask() {
+	if (selected.value > today) {
+		uni.showToast({ title: "未来的养护请通过提醒设置安排", icon: "none" });
+		return;
+	}
 	if (plantId.value) addFor(plantId.value);
 	else choosing.value = !choosing.value;
 }
@@ -215,15 +279,21 @@ onShow(async () => {
 });
 </script>
 <style scoped>
+.calendar-card {
+	padding: 14px 14px 13px;
+	border-radius: 13px;
+	box-shadow: none;
+}
 .month {
 	font-size: 18px;
 	font-weight: 650;
 }
 .nav {
-	width: 32px;
-	height: 32px;
+	width: 30px;
+	height: 30px;
+	min-height: 30px;
 	border-radius: 50%;
-	background: #f3f1ec;
+	background: #f0f1f2;
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -246,7 +316,14 @@ onShow(async () => {
 	flex-direction: column;
 	align-items: center;
 	padding: 2px 0;
-	min-height: 44px;
+	min-height: 46px;
+}
+.cell.blank[disabled] {
+	background: transparent;
+}
+.legend-icon {
+	width: 22px;
+	height: 24px;
 }
 .day {
 	width: 32px;
@@ -284,11 +361,11 @@ onShow(async () => {
 .legend {
 	display: flex;
 	flex-direction: row;
-	flex-wrap: wrap;
-	gap: 12px;
+	justify-content: space-between;
+	gap: 5px;
 	border-top: 1px solid #edf0ea;
 	margin-top: 10px;
-	padding-top: 10px;
+	padding-top: 11px;
 	font-size: 12px;
 	color: #66706a;
 }
@@ -296,14 +373,21 @@ onShow(async () => {
 	gap: 4px;
 }
 .filter {
-	margin: 4px 4px 0;
+	margin: -4px 4px 3px;
+}
+.filter .m-link {
+	min-height: 24px;
 }
 .task {
-	gap: 12px;
+	padding: 10px;
+	border-radius: 13px;
+	box-shadow: none;
+	gap: 14px;
 }
 .task-photo {
-	width: 64px;
-	height: 64px;
+	width: 78px;
+	height: 72px;
+	border-radius: 8px;
 	flex-shrink: 0;
 }
 .type {
@@ -311,7 +395,26 @@ onShow(async () => {
 	font-size: 13px;
 	margin-top: 4px;
 }
-.done {
-	opacity: 0.85;
+.m-heading.m-section {
+	color: #182232;
+	font-size: 19px;
+	margin: 3px 4px 10px;
+}
+.task .m-name {
+	font-size: 15px;
+	color: #182232;
+}
+.task .m-button {
+	min-width: 71px;
+	min-height: 34px;
+	padding: 6px 12px;
+}
+.task-status,
+.done .m-green {
+	font-size: 12px;
+}
+.add-task {
+	margin-top: 4px;
+	border-radius: 12px;
 }
 </style>

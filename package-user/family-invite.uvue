@@ -1,16 +1,33 @@
 <template>
-	<MPage :title="manage ? '管理共享档案' : '邀请家人'" back>
+	<MPage :title="manage ? '管理共享档案' : '邀请家人'" back layout="mine-design-page">
 		<template v-if="!invite"
-			><view class="title">选择共享档案</view><view class="m-sub lead">选择你希望与家人共享的伙伴档案</view>
+			><view class="title">选择共享档案</view
+			><view class="m-sub lead">选择你希望与家人共享的伙伴档案</view>
 			<view v-if="loading" class="m-note">正在加载…</view>
 			<view v-else-if="!items.length" class="m-card m-empty"
 				><view class="m-sub">还没有可以共享的档案，先添加一位小伙伴吧</view
 				><button class="m-button full" @tap="open('companion')">添加伙伴</button></view
 			>
-			<button v-for="it in items" :key="it.key" class="m-card m-plain m-row pick" @tap="toggle(it.key)">
-				<view class="check" :class="{ on: selected.includes(it.key) }"><MIcon v-if="selected.includes(it.key)" name="check" color="white" :size="14" /></view
-				><image class="pick-photo" :src="it.image" mode="aspectFill" /><view class="m-grow"
-					><view class="m-name">{{ it.name }}</view><view class="m-sub">{{ it.sub }}</view></view
+			<button
+				v-for="it in items"
+				:key="it.key"
+				class="m-card m-plain m-row pick"
+				@tap="toggle(it.key)"
+			>
+				<view class="check" :class="{ on: selected.includes(it.key) }"
+					><MIcon
+						v-if="selected.includes(it.key)"
+						name="check"
+						color="white"
+						:size="14" /></view
+				><image
+					class="pick-photo"
+					:src="itemCover(it)"
+					mode="aspectFill"
+					@error="failed[it.key] = true"
+				/><view class="m-grow"
+					><view class="m-name">{{ it.name }}</view
+					><view class="m-sub">{{ it.sub }}</view></view
 				>
 			</button>
 			<view class="m-card"
@@ -20,12 +37,21 @@
 			<view v-if="!manage && previews.length" class="m-card"
 				><view class="m-heading">邀请预览</view
 				><view class="m-row preview"
-					><image v-for="p in previews" :key="p" class="preview-photo" :src="p" mode="aspectFill" /><text class="m-green slogan"
-						>一起关心我们的小伙伴</text
-					></view
+					><image
+						v-for="(p, i) in previews.slice(0, 2)"
+						:key="i"
+						class="preview-photo"
+						:src="itemCover(p)"
+						@error="failed[p.key] = true"
+						mode="aspectFill"
+					/><text class="m-green slogan">一起关心我们的小伙伴</text></view
 				></view
 			>
-			<button class="m-button full" :disabled="busy || !selected.length" @tap="submit">
+			<button
+				class="m-button full form-cta"
+				:disabled="busy || (!manage && !selected.length)"
+				@tap="submit"
+			>
 				{{ busy ? "处理中…" : manage ? "保存共享范围" : "生成邀请卡" }}
 			</button>
 			<button class="m-button outline full cancel" @tap="back">取消</button>
@@ -35,16 +61,24 @@
 			><view class="m-card invite-card"
 				><view class="m-heading">{{ ownerName }}邀请你一起关心小伙伴</view
 				><view class="m-row preview"
-					><image v-for="p in previews" :key="p" class="preview-photo" :src="p" mode="aspectFill"
-				/></view
-				><view class="m-sub">共享 {{ invite.pets }} 只宠物、{{ invite.plants }} 株植物 · 只读查看</view
-				><view class="m-sub">邀请有效期至 {{ invite.expireTime.slice(0, 16) }}，仅可被一位家人接受</view></view
+					><image
+						v-for="p in previews"
+						:key="p.key"
+						class="preview-photo"
+						:src="itemCover(p)"
+						@error="failed[p.key] = true"
+						mode="aspectFill" /></view
+				><view class="m-sub"
+					>共享 {{ invite?.pets }} 只宠物、{{ invite?.plants }} 株植物 · 只读查看</view
+				><view class="m-sub"
+					>邀请有效期至 {{ invite?.expireTime.slice(0, 16) }}，仅可被一位家人接受</view
+				></view
 			>
 			<!-- #ifdef MP-WEIXIN -->
 			<button class="m-button full" open-type="share">发送给家人</button>
 			<!-- #endif -->
 			<!-- #ifndef MP-WEIXIN -->
-			<button class="m-button full" @tap="copyCode">复制邀请码</button>
+			<button class="m-button full" @tap="copyCode">复制邀请链接</button>
 			<!-- #endif -->
 			<button class="m-button outline full cancel" @tap="back">完成</button></template
 		>
@@ -55,38 +89,71 @@ import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import { familyOverview, familyInvite, familyShare } from "@/api/family";
-import { useMaoyu, photo, open, requireLogin } from "@/composables/maoyu";
+import { useMaoyu, photo, open, requireLogin, asset } from "@/composables/maoyu";
 const { user } = useMaoyu();
 const SPECIES = ["猫", "狗", "兔", "仓鼠", "鸟", "鱼", "爬宠", "其他"];
+type ShareItem = {
+	key: string;
+	id: number;
+	kind: string;
+	name: string;
+	sub: string;
+	image: string;
+	shared: number;
+};
+const failed = ref<Record<string, boolean>>({});
+function itemCover(item: ShareItem) {
+	if (!failed.value[item.key]) return item.image;
+	if (item.kind === "pet") return asset("cat-avatar.jpg");
+	return photo({ speciesName: item.sub });
+}
 const manage = ref(false),
 	loading = ref(true),
 	busy = ref(false),
-	items = ref<{ key: string; id: number; kind: string; name: string; sub: string; image: string }[]>([]),
+	items = ref<ShareItem[]>([]),
 	selected = ref<string[]>([]),
 	invite = ref<{ code: string; expireTime: string; pets: number; plants: number } | null>(null);
 const ownerName = computed(() => user.info.value?.nickName || "家人");
 const previews = computed(() =>
-	items.value
-		.filter((i) => selected.value.includes(i.key))
-		.slice(0, 4)
-		.map((i) => i.image)
+	items.value.filter((i) => selected.value.includes(i.key)).slice(0, 4)
 );
 function toggle(key: string) {
-	selected.value = selected.value.includes(key) ? selected.value.filter((k) => k !== key) : [...selected.value, key];
+	selected.value = selected.value.includes(key)
+		? selected.value.filter((k) => k !== key)
+		: [...selected.value, key];
 }
 function ids(kind: string) {
-	return items.value.filter((i) => i.kind === kind && selected.value.includes(i.key)).map((i) => i.id);
+	return items.value
+		.filter((i) => i.kind === kind && selected.value.includes(i.key))
+		.map((i) => i.id);
 }
 async function load() {
 	loading.value = true;
 	try {
 		const o = await familyOverview();
+		if (!o) return;
 		items.value = [
-			...o.pets.map((p) => ({ key: "p" + p.id, id: p.id, kind: "pet", name: p.name, sub: p.breed || SPECIES[p.species] || "", image: photo(p, "pet"), shared: p.shared })),
-			...o.plants.map((p) => ({ key: "l" + p.id, id: p.id, kind: "plant", name: p.name, sub: p.speciesName || "植物", image: photo(p), shared: p.shared }))
+			...o.pets.map((p) => ({
+				key: "p" + p.id,
+				id: p.id,
+				kind: "pet",
+				name: p.name,
+				sub: p.breed || SPECIES[p.species] || "",
+				image: photo(p, "pet"),
+				shared: p.shared
+			})),
+			...o.plants.map((p) => ({
+				key: "l" + p.id,
+				id: p.id,
+				kind: "plant",
+				name: p.name,
+				sub: p.speciesName || "植物",
+				image: photo(p),
+				shared: p.shared
+			}))
 		];
-		const shared = items.value.filter((i: any) => i.shared).map((i) => i.key);
-		selected.value = shared.length ? shared : items.value.map((i) => i.key);
+		const shared = items.value.filter((i) => i.shared).map((i) => i.key);
+		selected.value = manage.value || shared.length ? shared : items.value.map((i) => i.key);
 	} catch (e) {
 		/* The request layer reports the error. */
 	} finally {
@@ -94,7 +161,7 @@ async function load() {
 	}
 }
 async function submit() {
-	if (busy.value || !selected.value.length) return;
+	if (busy.value || (!manage.value && !selected.value.length)) return;
 	busy.value = true;
 	try {
 		if (manage.value) {
@@ -114,13 +181,23 @@ function back() {
 	uni.navigateBack();
 }
 function copyCode() {
-	if (invite.value) uni.setClipboardData({ data: invite.value.code });
+	if (!invite.value) return;
+	// #ifdef H5
+	const link = new URL("family-join", window.location.href);
+	link.searchParams.set("code", invite.value.code);
+	uni.setClipboardData({ data: link.toString() });
+	// #endif
+	// #ifndef H5
+	uni.setClipboardData({ data: invite.value.code });
+	// #endif
 }
+// #ifdef MP-WEIXIN
 onShareAppMessage(() => ({
 	title: `${ownerName.value}邀请你一起关心小伙伴`,
 	path: `/package-user/family-join?code=${invite.value?.code || ""}`,
-	imageUrl: previews.value[0] || ""
+	imageUrl: previews.value[0] ? itemCover(previews.value[0]) : ""
 }));
+// #endif
 onLoad((o) => (manage.value = o?.mode === "manage"));
 onShow(() => {
 	if (!requireLogin()) return;
@@ -194,5 +271,27 @@ onShow(() => {
 	flex-direction: column;
 	gap: 6px;
 	padding: 18px 16px;
+}
+.m-card.pick {
+	padding: 8px 12px;
+	min-height: 68px;
+	margin-bottom: 9px;
+	border-radius: 11px;
+}
+.pick-photo {
+	width: 61px;
+	height: 56px;
+	border-radius: 7px;
+}
+.preview .preview-photo {
+	width: 57px;
+	height: 58px;
+}
+.slogan {
+	font-size: 12px;
+}
+.form-cta,
+.cancel {
+	border-radius: 9px;
 }
 </style>

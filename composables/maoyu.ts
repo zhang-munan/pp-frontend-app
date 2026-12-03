@@ -1,13 +1,14 @@
 import { ref, computed } from "vue";
-import { useStore } from "@/.cool";
+import { router, useStore } from "@/.cool";
 import { myPets, healthList, type PetInfo, type PetHealth } from "@/api/pet";
 import { myPlants, water, undoWater, type PlantInfo } from "@/api/plant";
 import { today as getToday, type TodayResult } from "@/api/care";
 import { messageUnread } from "@/api/message";
 import { errorMessage } from "@/utils/error";
 import { askSubscribe, loadSubscribe } from "@/utils/subscribe";
+import { asset } from "@/utils/assets";
 
-export const asset = (name: string) => "/static/maoyu/" + name;
+export { asset };
 export function dateKey(date = new Date()) {
 	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
@@ -134,7 +135,15 @@ export function demoRecords(id = -1): PetHealth[] {
 }
 const pets = ref<PetInfo[]>([]),
 	plants = ref<PlantInfo[]>([]),
-	today = ref<TodayResult>({ date: "", water: [], health: [], fertilize: [], medication: [], checkin: [], total: 0 });
+	today = ref<TodayResult>({
+		date: "",
+		water: [],
+		health: [],
+		fertilize: [],
+		medication: [],
+		checkin: [],
+		total: 0
+	});
 const loading = ref(false),
 	error = ref(""),
 	selectedPet = ref(0),
@@ -145,6 +154,8 @@ const loading = ref(false),
 	undoMessage = ref(""),
 	unread = ref(0);
 let inflight: Promise<void> | null = null;
+let ownerVersion = 0;
+let refreshVersion = 0;
 export function photo(item: any, kind = "plant") {
 	if (item?.avatar && /^(https?:|\/|data:|blob:|wxfile:)/.test(item.avatar))
 		return kind === "pet" && item.avatar.endsWith("/cat-hero.jpg")
@@ -164,7 +175,7 @@ export function open(page: string, query = "") {
 	uni.navigateTo({ url: "/package-user/" + page + (query ? "?" + query : "") });
 }
 export function login() {
-	open("login");
+	uni.navigateTo({ url: router.defaultPath("login") });
 }
 export function requireLogin() {
 	if (!useStore().user.token) {
@@ -180,10 +191,14 @@ export function useMaoyu() {
 	const currentPet = computed(
 		() => visiblePets.value.find((p) => p.id === selectedPet.value) || visiblePets.value[0]
 	);
-	async function refresh() {
+	async function refresh(force = false) {
 		const owner = user.token ? String(user.info.value?.id || "signed-in") : "guest";
 		guest.value = !user.token;
 		if (owner !== lastOwner.value) {
+			ownerVersion++;
+			inflight = null;
+			pending.value = [];
+			selectedPet.value = 0;
 			pets.value = [];
 			plants.value = [];
 			today.value = { date: "", water: [], health: [], total: 0 };
@@ -197,39 +212,51 @@ export function useMaoyu() {
 			loading.value = false;
 			return;
 		}
+		if (inflight && force !== true) return inflight;
+		const version = ownerVersion;
+		const generation = ++refreshVersion;
 		messageUnread()
 			.then((u) => {
-				if (lastOwner.value === owner) unread.value = u?.total || 0;
+				if (ownerVersion === version && refreshVersion === generation)
+					unread.value = u?.total || 0;
 			})
 			.catch(() => {});
 		loadSubscribe();
-		if (inflight) return inflight;
 		loading.value = true;
 		error.value = "";
-		inflight = (async () => {
+		const request = (async () => {
 			try {
-				const [p, l, t] = await Promise.all([myPets(), myPlants(), getToday()]);
-				if (lastOwner.value !== owner) return;
-				pets.value = p || [];
-				plants.value = l || [];
-				today.value = t || { date: "", water: [], health: [], total: 0 };
+				const [p, l, t] = await Promise.allSettled([myPets(), myPlants(), getToday()]);
+				if (ownerVersion !== version || refreshVersion !== generation) return;
+				if (p.status === "fulfilled") pets.value = p.value || [];
+				if (l.status === "fulfilled") plants.value = l.value || [];
+				if (t.status === "fulfilled")
+					today.value = t.value || { date: "", water: [], health: [], total: 0 };
+				if (p.status === "rejected" || l.status === "rejected" || t.status === "rejected")
+					error.value = "部分数据加载失败，请重试";
 			} catch (e) {
-				error.value = errorMessage(e) || "加载失败，请重试";
+				if (ownerVersion === version && refreshVersion === generation)
+					error.value = errorMessage(e) || "加载失败，请重试";
 			} finally {
-				loading.value = false;
-				inflight = null;
+				if (ownerVersion === version && refreshVersion === generation) {
+					loading.value = false;
+					inflight = null;
+				}
 			}
 		})();
-		return inflight;
+		inflight = request;
+		return request;
 	}
 	async function waterPlants(items: PlantInfo[]) {
 		if (!requireLogin()) return;
 		const targets = items.filter((p) => p.id > 0 && !pending.value.includes(p.id));
 		if (!targets.length) return;
+		const version = ownerVersion;
 		askSubscribe(["care"]);
 		pending.value.push(...targets.map((p) => p.id));
 		let success: number[] = [];
 		for (const p of targets) {
+			if (ownerVersion !== version) return;
 			try {
 				await water(p.id);
 				success.push(p.id);
@@ -237,28 +264,33 @@ export function useMaoyu() {
 				/* The request layer reports the individual error. */
 			}
 		}
-		pending.value = pending.value.filter((id) => !targets.some((p) => p.id === id));
+		if (ownerVersion !== version) return;
 		if (success.length) {
 			undoIds.value = success;
 			undoMessage.value = `已为 ${success.length} 株植物浇水${success.length < targets.length ? "，部分未成功" : ""}`;
-			await refresh();
+			await refresh(true);
 		}
+		if (ownerVersion === version)
+			pending.value = pending.value.filter((id) => !targets.some((p) => p.id === id));
 	}
 	async function undo() {
-		if (pending.value.length) return;
+		if (pending.value.length || !undoIds.value.length || !requireLogin()) return;
+		const version = ownerVersion;
 		pending.value = [...undoIds.value];
 		let failed: number[] = [];
 		for (const id of undoIds.value) {
+			if (ownerVersion !== version) return;
 			try {
 				await undoWater(id);
 			} catch (e) {
 				failed.push(id);
 			}
 		}
-		pending.value = [];
+		if (ownerVersion !== version) return;
 		undoIds.value = failed;
 		undoMessage.value = failed.length ? "部分撤销失败，请重试" : "";
-		await refresh();
+		await refresh(true);
+		if (ownerVersion === version) pending.value = [];
 	}
 	return {
 		pets,
@@ -276,6 +308,7 @@ export function useMaoyu() {
 		undo,
 		pending,
 		undoMessage,
+		undoIds,
 		unread,
 		user
 	};

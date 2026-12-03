@@ -1,72 +1,91 @@
 <template>
-	<MPage title="我的">
-		<view class="m-card profile-card"
-			><button
-				class="m-row m-plain profile-top"
-				@tap="guest ? login() : open('profile')"
+	<MPage title="我的" layout="mine-design-page mine-tab-page">
+		<view class="m-card profile-card">
+			<button class="m-row m-plain profile-top" @tap="guest ? login() : open('profile')">
+				<image
+					class="profile-avatar"
+					:src="avatar"
+					mode="aspectFill"
+					@error="avatarFailed = true"
+				/>
+				<view class="m-grow">
+					<view class="m-row profile-name"
+						><text>{{
+							guest ? "点击登录" : user.info.value?.nickName || "我的小天地"
+						}}</text
+						><image
+							class="profile-leaf"
+							:src="asset('mine-design/mine-profile-leaf.webp')"
+							mode="aspectFit"
+					/></view>
+					<view class="m-sub">{{
+						guest
+							? "登录后保存你的档案和记录"
+							: user.info.value?.description || "和毛孩子，一起过更温柔的日常"
+					}}</view>
+				</view>
+			</button>
+			<view class="profile-stats">
+				<view class="profile-stat"
+					><view class="m-sub">陪伴</view
+					><text class="stat">{{ guest || !info ? "—" : info.companionDays }}</text
+					><text v-if="!guest && info" class="m-sub unit"> 天</text></view
+				>
+				<view class="profile-stat"
+					><view class="m-sub">小伙伴</view
+					><text class="stat">{{
+						guest
+							? "—"
+							: info
+								? info.petCount + info.plantCount
+								: pets.length + plants.length
+					}}</text></view
+				>
+				<view class="profile-stat"
+					><view class="m-sub">打卡</view
+					><text class="stat">{{ guest || !info ? "—" : info.checkinCount }}</text></view
+				>
+			</view>
+		</view>
+		<button class="m-plain plus-card" @tap="guest ? login() : open('membership')">
+			<image
+				class="plus-crown"
+				:src="asset('mine-design/mine-plus-crown.webp')"
+				mode="aspectFit"
+			/>
+			<view class="plus-info"
+				><view class="plus-name">毛与叶 <text class="plus-word">Plus</text></view
+				><view class="plus-sub">{{ plusText }}</view></view
+			>
+			<image class="plus-art" :src="asset('mine-design/mine-plus.webp')" mode="aspectFill" />
+			<MIcon name="chevron" color="muted" :size="15" />
+		</button>
+		<view v-for="(group, i) in [firstMenus, secondMenus]" :key="i" class="m-card mine-menu">
+			<button
+				v-for="m in group"
+				:key="m.name"
+				class="m-menu-row m-plain mine-link"
+				@tap="open(m.path, m.query || '')"
 			>
 				<image
-					class="m-avatar"
-					:src="user.info.value?.avatarUrl || asset('profile-avatar.jpg')"
-					mode="aspectFill"
-				/><view class="m-grow"
-					><view class="profile-name"
-						>{{ guest ? "点击登录" : user.info.value?.nickName || "我的小天地" }}
-						<MIcon name="leaf" :size="20" /></view
-					><view class="m-sub">和毛孩子，一起过更温柔的日常</view></view
-				></button
-			><view class="profile-stats"
-				><view
-					><text class="m-sub">陪伴</text
-					><view
-						><text class="stat">{{ guest || !info ? "—" : info.companionDays }}</text
-						><text class="stat-unit"> 天</text></view
-					></view
-				><view
-					><text class="m-sub">小伙伴</text
-					><view class="stat">{{ guest ? "—" : info ? info.petCount + info.plantCount : pets.length + plants.length }}</view></view
-				><view
-					><text class="m-sub">记录</text
-					><view class="stat">{{ guest || !info ? "—" : info.recordCount }}</view></view
-				></view
-			></view
-		>
-		<button class="plus-card m-plain" @tap="guest ? login() : open('membership')">
-			<MIcon name="crown" color="amber" :size="38" /><view class="m-grow"
-				><view class="m-name">毛与叶 <text class="plus-word">Plus</text></view
-				><view class="plus-sub">{{ plusText }}</view></view
-			><text v-if="member?.isPlus" class="plus-badge">已开通</text
-			><MIcon name="chevron" color="muted" :size="20" />
-		</button>
-		<view class="m-card menu"
-			><button
-				v-for="m in firstMenus"
-				:key="m.name"
-				class="m-plain m-menu-row"
-				@tap="open(m.path, m.query || '')"
-			>
-				<MIcon :name="m.icon" :size="23" /><text>{{ m.name }}</text
-				><MIcon name="chevron" color="muted" :size="16" /></button
-		></view>
-		<view class="m-card menu"
-			><button
-				v-for="m in secondMenus"
-				:key="m.name"
-				class="m-plain m-menu-row"
-				@tap="open(m.path, m.query || '')"
-			>
-				<MIcon :name="m.icon" :size="23" /><text>{{ m.name }}</text
-				><MIcon name="chevron" color="muted" :size="16" /></button
-		></view>
-		<view class="m-footer-art"
-			><image :src="asset('cat-leaves.png')" mode="aspectFit" /><text
-				>以温柔之名\n陪伴更好的生活</text
-			></view
-		><MTabbar :active="3" />
+					class="menu-icon"
+					:src="asset('mine-design/mine-' + m.icon + '.webp')"
+					mode="aspectFit"
+				/><text class="m-grow">{{ m.name }}</text
+				><MIcon name="chevron" color="muted" :size="15" />
+			</button>
+		</view>
+		<image
+			class="mine-footer"
+			:src="asset('mine-design/mine-footer.webp')"
+			mode="aspectFit"
+			aria-label="以温柔之名，陪伴更好的生活"
+		/>
+		<MTabbar :active="3" />
 	</MPage>
 </template>
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import MTabbar from "@/components/MTabbar.uvue";
@@ -77,21 +96,32 @@ import { useMaoyu, asset, open, login } from "@/composables/maoyu";
 const { guest, user, pets, plants, refresh } = useMaoyu(),
 	info = ref<CareStats | null>(null),
 	member = ref<MemberStatus | null>(null);
+const avatarFailed = ref(false);
+const avatar = computed(
+	() =>
+		(!avatarFailed.value && user.info.value?.avatarUrl) || asset("mine-design/mine-avatar.webp")
+);
+watch(
+	() => user.info.value?.avatarUrl,
+	() => {
+		avatarFailed.value = false;
+	}
+);
 const plusText = computed(() => {
 	const m = member.value;
 	if (!m?.isPlus) return "让陪伴多一点从容";
 	if (m.isLifetime) return "终身会员 · 感谢一路同行";
 	return m.expireTime ? `有效期至 ${m.expireTime.slice(0, 10)}` : "会员权益生效中";
 });
-const firstMenus = [
-	{ name: "我的档案", icon: "user", path: "archives" },
-	{ name: "家庭共享", icon: "group", path: "family" },
-	{ name: "消息设置", icon: "bell", path: "account-settings", query: "section=notifications" },
-	{ name: "年度报告", icon: "file", path: "annual-report" },
-	{ name: "皮肤与徽章", icon: "crown", path: "badges" }
+type MineLink = { name: string; icon: string; path: string; query?: string };
+const firstMenus: MineLink[] = [
+	{ name: "我的档案", icon: "archives", path: "archives" },
+	{ name: "家庭共享", icon: "family", path: "family" },
+	{ name: "消息设置", icon: "notices", path: "account-settings", query: "section=notifications" },
+	{ name: "年度报告", icon: "report", path: "annual-report" }
 ];
-const secondMenus = [
-	{ name: "数据导出", icon: "chart", path: "data-export" },
+const secondMenus: MineLink[] = [
+	{ name: "数据导出", icon: "export", path: "data-export" },
 	{ name: "帮助反馈", icon: "help", path: "help" },
 	{ name: "设置", icon: "settings", path: "account-settings" }
 ];
@@ -109,26 +139,27 @@ onShow(async () => {
 });
 </script>
 <style scoped>
-.profile-card {
-	padding: 16px 16px 12px;
+.m-card.profile-card {
+	padding: 14px 15px 12px;
+	margin-bottom: 10px;
 }
 .profile-top {
 	width: 100%;
-	text-align: left;
 	justify-content: flex-start;
+	gap: 13px;
+	text-align: left;
 }
-.profile-top .m-avatar {
-	width: 70px;
-	height: 70px;
+.profile-avatar {
+	width: 74px;
+	height: 72px;
+	border-radius: 50%;
+	flex-shrink: 0;
 }
 .profile-name {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	gap: 8px;
-	font-size: 20px;
-	font-weight: 650;
-	margin-bottom: 8px;
+	font-size: 19px;
+	font-weight: 700;
+	gap: 7px;
+	margin-bottom: 5px;
 }
 .profile-top .m-sub {
 	font-size: 11px;
@@ -137,70 +168,91 @@ onShow(async () => {
 	display: flex;
 	flex-direction: row;
 	text-align: center;
-	border-top: 1px solid #eef0ea;
-	margin-top: 16px;
-	padding-top: 13px;
+	border-top: 1px solid #eff0ee;
+	margin-top: 14px;
+	padding-top: 12px;
 }
-.profile-stats > view {
+.profile-stat {
 	flex: 1;
-	border-right: 1px solid #edf0ea;
+	border-right: 1px solid #eff0ee;
 }
-.profile-stats > view:last-child {
+.profile-stat:last-child {
 	border: 0;
 }
 .stat {
-	font-size: 27px;
+	font-size: 22px;
 	font-weight: 650;
-	color: #28a070;
-	line-height: 1.5;
+	color: #2f9f72;
+	line-height: 1.35;
+}
+.unit {
+	display: inline;
+	font-size: 10px;
 }
 .plus-card {
+	position: relative;
 	width: 100%;
-	border-radius: 14px;
-	background: #fff5da;
-	gap: 16px;
-	padding: 13px 18px;
-	text-align: left;
-	margin-bottom: 12px;
+	padding: 10px 12px;
+	gap: 10px;
 	min-height: 64px;
+	border-radius: 12px;
+	background: #fcf5dd;
+	text-align: left;
+	margin-bottom: 10px;
+	overflow: hidden;
 }
-.plus-card .m-name {
-	font-size: 18px;
+.plus-info {
+	flex: 1;
+	z-index: 1;
+}
+.plus-name {
+	font-size: 15px;
+	font-weight: 650;
 }
 .plus-word {
-	color: #bd941f;
+	color: #ac842d;
 }
 .plus-sub {
-	font-size: 12px;
-	color: #b29459;
-}
-.plus-badge {
+	color: #9f8b61;
 	font-size: 11px;
-	color: #9a7413;
-	background: #fbe7b0;
-	border-radius: 10px;
-	padding: 2px 8px;
 }
-.menu {
-	padding: 0 16px;
+.plus-art {
+	width: 82px;
+	height: 52px;
+	position: absolute;
+	bottom: 0;
+	right: 28px;
 }
-.menu .m-menu-row {
-	min-height: 48px;
+.m-card.mine-menu {
+	padding: 1px 13px;
 }
-.menu .m-menu-row text {
-	font-size: 16px;
+.mine-link {
+	min-height: 49px;
+	text-align: left;
 }
-.m-footer-art {
-	margin-top: 17px;
+.mine-link:last-child {
+	border-bottom: 0;
 }
-.m-footer-art text {
-	white-space: pre-line;
-	font-size: 13px;
-	line-height: 1.8;
+.profile-leaf {
+	width: 22px;
+	height: 20px;
 }
-.stat-unit {
-	display: inline;
-	font-size: 12px;
-	color: #888d90;
+.plus-crown {
+	width: 42px;
+	height: 37px;
+	flex-shrink: 0;
+}
+.menu-icon {
+	width: 26px;
+	height: 26px;
+	margin-right: 5px;
+	flex-shrink: 0;
+}
+.mine-footer {
+	align-self: center;
+	width: 280px;
+	max-width: 100%;
+	height: 78px;
+	margin: 3px 0 5px;
 }
 </style>
