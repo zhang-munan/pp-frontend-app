@@ -16,8 +16,8 @@ const props = withDefaults(defineProps<{ name: string; color?: string; size?: nu
 const tabbarIcons = ["home", "cat", "leaf", "user"];
 const src = computed(() => {
 	const { name, color } = props;
-	const filename = name + "-" + color + ".svg";
+	const filename = name + "-" + color + ".png";
 	const isTabbarAsset = tabbarIcons.includes(name) && (color === "green" || color === "muted");
-	return isTabbarAsset ? asset(filename, "tabbar") : asset("icons/" + filename);
+	return isTabbarAsset ? "/static/tabbar/" + filename : asset("icons/" + filename);
 });
 </script>

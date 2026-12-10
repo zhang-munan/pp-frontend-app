@@ -355,7 +355,7 @@
 				<view v-for="(p, i) in photos" :key="p.src" class="photo-item">
 					<image :src="p.src" mode="aspectFill" @tap="preview(i)" />
 					<button class="m-plain photo-remove" :aria-label="'移除第 ' + (i + 1) + ' 张照片'" @tap="photos.splice(i, 1)">
-						<MIcon name="close" color="white" :size="12" />
+						<view class="photo-remove-mark"><MIcon name="close" color="white" :size="12" /></view>
 					</button>
 				</view>
 				<button v-if="type !== 4 && photos.length < 9" class="photo-add m-plain" @tap="choosePhotos">
@@ -537,7 +537,7 @@ const dailyItems = computed(() => {
 });
 function dailyIcon(item: string) {
 	const icon = DAILY_ICONS[item];
-	return asset(icon ? "daily/" + icon + ".svg" : "icons/paw-green.svg");
+	return asset(icon ? "daily/" + icon + ".png" : "icons/paw-green.png");
 }
 const dewormBrands = computed(() => ["不填写", ...presets.value.dewormBrands, "自定义品牌 / 药名"]);
 const dewormBrandIndex = computed(() =>
@@ -1551,10 +1551,31 @@ onLoad(async (opts) => {
 }
 .photo-remove {
 	position: absolute;
+}
+.daily-photo .photo-remove {
 	top: 4px;
 	right: 4px;
 	width: 20px;
 	height: 20px;
+	border-radius: 50%;
+	background: #0000008c;
+}
+.photo-item .photo-remove {
+	top: 0;
+	right: 0;
+	width: 44px;
+	height: 44px;
+	padding: 4px;
+	box-sizing: border-box;
+	align-items: flex-start;
+	justify-content: flex-end;
+}
+.photo-remove-mark {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
 	border-radius: 50%;
 	background: #0000008c;
 }

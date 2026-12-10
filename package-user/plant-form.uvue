@@ -160,7 +160,7 @@
 									asset(
 										'plant-profile/' +
 											(i === 0 ? 'home' : i === 2 ? 'bed' : 'briefcase') +
-											(form.location === i ? '-white.svg' : '-muted.svg')
+											(form.location === i ? '-white.png' : '-muted.png')
 									)
 								"
 							/><MIcon
@@ -257,7 +257,7 @@
 					>
 						<image
 							class="location-icon"
-							:src="asset('plant-profile/none-muted.svg')"
+							:src="asset('plant-profile/none-muted.png')"
 							mode="aspectFit"
 						/><text>还没有</text></button
 					><picker

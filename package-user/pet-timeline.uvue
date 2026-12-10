@@ -48,7 +48,10 @@
 						<MHealthRecordIcon :type="item.type" :has-photo="item.photos.length > 0" :photo-filter="kind === 'photo'" />
 						<view class="node-body">
 							<view class="node-title">{{ item.title }}</view>
-							<view v-if="item.type === 2 && item.value != null" class="node-value">{{ item.value }} <text class="node-unit">kg</text></view>
+							<view v-if="item.type === 2 && item.value != null" class="node-value">
+								<text>{{ item.value }}</text>
+								<text class="node-unit">kg</text>
+							</view>
 							<view v-else-if="item.desc && item.desc !== item.title" class="node-desc">{{ item.desc }}</view>
 							<view v-if="item.photos.length && failedPhotos[item.photos[0]]" class="node-photo unavailable-photo">
 								<MIcon name="camera" color="muted" :size="19" />
@@ -221,7 +224,7 @@ onReachBottom(loadMore);
 <style scoped>
 .timeline-content {
 	flex: 1;
-	padding-top: 68px;
+	padding-top: 8px;
 }
 .with-record-footer { padding-bottom: 50px; }
 /* #ifdef MP-WEIXIN */
@@ -393,11 +396,21 @@ onReachBottom(loadMore);
 }
 .node-body { flex: 1; min-width: 0; }
 .node-title,
-.node-desc,
-.node-value { padding-right: 15px; overflow-wrap: break-word; }
+.node-desc { padding-right: 15px; overflow-wrap: break-word; }
 .node-title { color: #171f34; font-size: 13px; font-weight: 700; line-height: 1.4; }
 .node-desc { margin-top: 3px; color: #465063; font-size: 13px; line-height: 1.4; }
-.node-value { color: #288e66; font-size: 23px; font-weight: 700; line-height: 1.22; }
+.node-value {
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	gap: 4px;
+	white-space: nowrap;
+	padding-right: 15px;
+	color: #288e66;
+	font-size: 23px;
+	font-weight: 700;
+	line-height: 1.22;
+}
 .node-unit { font-size: 18px; }
 .node-photo {
 	display: block;
@@ -457,7 +470,6 @@ onReachBottom(loadMore);
 	background: #fff;
 }
 @media (max-width: 345px) {
-	.timeline-content { padding-top: 54px; }
 	.node .node-card { gap: 9px; }
 	.memory-note { gap: 4px; font-size: 10px; }
 }

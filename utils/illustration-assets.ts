@@ -1,9 +1,5 @@
 export function isMobileCloudAsset(name: string) {
-	return (
-		/\.(?:webp|png|jpe?g|avif|gif)$/i.test(name) ||
-		name === "daily/leaves.svg" ||
-		/^icons\/[^/]+\.svg$/i.test(name)
-	);
+	return /\.(?:webp|png|jpe?g|avif|gif)$/i.test(name);
 }
 
 export function illustrationBase(domain: string, prefix: string) {

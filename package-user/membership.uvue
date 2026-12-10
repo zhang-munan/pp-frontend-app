@@ -122,10 +122,8 @@
 						{{ status?.isPlus ? "立即续费" : "立即开通" }}
 					</button>
 				</template>
-				<view v-else class="m-card"
-					><view class="m-name">iOS 暂不支持购买</view
-					><view class="m-sub">请在支持购买的设备中开通。</view></view
-				>
+				<button v-else-if="guest" class="m-button full" @tap="requireLogin()">登录后查看开通方式</button>
+				<view v-else class="m-note buy-note">毛与叶暂未开放 iOS 会员购买。</view>
 			</template>
 			<view v-if="!guest" class="m-row member-links"
 				><button class="m-plain m-link" @tap="open('orders')">购买记录</button
@@ -227,6 +225,9 @@ onShow(async () => {
 </script>
 <style scoped>
 .plus-hero {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
 	text-align: center;
 	padding: 0 8px 13px;
 }

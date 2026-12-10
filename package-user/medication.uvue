@@ -68,7 +68,11 @@
 							<text class="med-progress-heading">疗程进度</text>
 							<text class="med-text">还剩 {{ Math.max(0, plan.totalDays - plan.day) }} 天</text>
 						</view>
-						<view class="med-progress-count">第 <text class="med-progress-day">{{ plan.day }}</text> 天 / 共 {{ plan.totalDays }} 天</view>
+						<view class="med-progress-count">
+							<text>第</text>
+							<text class="med-progress-day">{{ plan.day }}</text>
+							<text>天 / 共 {{ plan.totalDays }} 天</text>
+						</view>
 						<view class="med-progress-row">
 							<view class="med-progress-track">
 								<view class="med-progress-fill" :style="{ width: progressWidth(plan) }" />
@@ -110,7 +114,7 @@
 				>
 					<view class="m-grow">
 						<view class="med-history-name">{{ h.itemName }}</view>
-						<view class="med-text">{{ h.occurDate }}<text v-if="h.endDate && h.endDate !== h.occurDate"> ~ {{ h.endDate }}</text></view>
+						<text class="med-text med-history-dates">{{ h.endDate && h.endDate !== h.occurDate ? `${h.occurDate} ~ ${h.endDate}` : h.occurDate }}</text>
 						<view class="med-text">共 {{ h.totalDays }} 天 · 已完成</view>
 					</view>
 					<text class="med-history-done">已完成</text>
@@ -379,7 +383,15 @@ onShow(async () => {
 }
 .med-progress { padding-top: 8px; }
 .med-progress-heading { color: #202735; font-size: 12px; font-weight: 600; }
-.med-progress-count { color: #202735; font-size: 12px; }
+.med-progress-count {
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	gap: 3px;
+	white-space: nowrap;
+	color: #202735;
+	font-size: 12px;
+}
 .med-progress-day { color: #32916b; font-size: 20px; font-weight: 700; }
 .med-progress-row {
 	display: flex;
@@ -416,6 +428,7 @@ onShow(async () => {
 }
 .med-history-row:last-child { border-bottom: 0; }
 .med-history-name { color: #202735; font-size: 13px; font-weight: 700; margin-bottom: 3px; }
+.med-history-dates { display: block; white-space: nowrap; }
 .med-history-done {
 	flex-shrink: 0;
 	border-radius: 14px;

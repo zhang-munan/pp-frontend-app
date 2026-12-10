@@ -78,7 +78,7 @@
 				<view class="vaccine-reminder-copy">按时接种，守护{{ pet.name }}的健康和更长久的陪伴。</view>
 			</view>
 		</view>
-		<view v-if="curType !== 0" class="record-filters"
+		<view v-if="curType !== 0 && curType !== 2" class="record-filters"
 			><button
 				v-for="f in filters"
 				:key="f.type"

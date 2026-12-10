@@ -6,8 +6,8 @@
 				<text>{{ pet.name }}</text>
 				<text v-if="!form && !medical && !daily && genderSymbol" class="med-pet-gender" :class="{ female: pet.gender === 2 }">{{ genderSymbol }}</text>
 			</view>
-			<view class="med-pet-sub">
-				{{ ageText(pet.birthday) }}<text v-if="form && genderLabel"> · {{ genderLabel }}</text>
+			<view class="med-pet-sub med-pet-age">
+				<text>{{ ageText(pet.birthday) }}{{ form && genderLabel ? " · " + genderLabel : "" }}</text>
 				<text v-if="(daily || (medical && !form)) && genderSymbol" class="med-pet-gender visit-pet-gender" :class="{ female: pet.gender === 2 }">{{ genderSymbol }}</text>
 			</view>
 			<view class="med-pet-sub med-pet-companion">{{ companionText }}<text v-if="!daily && (!medical || !form)" class="med-pet-heart"> ♥</text></view>
@@ -17,7 +17,7 @@
 				<view>{{ decoration[0] }}</view>
 				<view>{{ decoration[1] }}</view>
 			</view>
-			<image v-if="daily" class="daily-pet-leaves" :src="asset('daily/leaves.svg')" mode="aspectFit" />
+			<image v-if="daily" class="daily-pet-leaves" :src="asset('daily/leaves.png')" mode="aspectFit" />
 			<view v-else class="med-pet-leaf"><MIcon name="leaf" :size="30" /></view>
 		</view>
 	</view>
@@ -90,6 +90,12 @@ const genderLabel = computed(() => {
 	color: #717987;
 	font-size: 12px;
 	line-height: 1.5;
+}
+.med-pet-age {
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	white-space: nowrap;
 }
 .med-pet-heart { color: #44a47a; font-size: 14px; }
 .med-pet-decoration {

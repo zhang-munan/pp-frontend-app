@@ -44,13 +44,13 @@
 			open-type="getPhoneNumber"
 			@getphonenumber="handleMiniPhoneLogin"
 		>
-			<image class="login-wechat-icon" :src="asset('login/wechat.svg')" mode="aspectFit" />
+			<image class="login-wechat-icon" :src="asset('login/wechat.png')" mode="aspectFit" />
 			<text class="login-wechat-label">{{ busy ? "正在登录…" : "微信手机号登录" }}</text>
 		</button>
 		<!-- #endif -->
 		<!-- #ifndef MP-WEIXIN -->
 		<button class="login-wechat" :disabled="!agreed || busy" @tap="wechatLogin">
-			<image class="login-wechat-icon" :src="asset('login/wechat.svg')" mode="aspectFit" />
+			<image class="login-wechat-icon" :src="asset('login/wechat.png')" mode="aspectFit" />
 			<text class="login-wechat-label">{{ busy ? "正在登录…" : "微信登录" }}</text>
 		</button>
 		<!-- #endif -->

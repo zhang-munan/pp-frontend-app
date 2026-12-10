@@ -72,7 +72,7 @@
 					mode="aspectFill"
 				/>
 				<view class="avatar-camera"
-					><image :src="art('camera-white.svg')" mode="aspectFit"
+					><image :src="art('camera-white.png')" mode="aspectFit"
 				/></view>
 			</button>
 			<view class="profile-fields">
@@ -129,7 +129,7 @@
 							aria-label="拍照识别品种"
 							@tap="identifyBreed"
 						>
-							<image :src="art('camera-muted.svg')" mode="aspectFit" />
+							<image :src="art('camera-muted.png')" mode="aspectFit" />
 						</button>
 					</view>
 				</view>
@@ -148,7 +148,7 @@
 							}}</text
 							><image
 								class="calendar-icon"
-								:src="art('calendar.svg')"
+								:src="art('calendar.png')"
 								mode="aspectFit"
 						/></view>
 					</picker>
@@ -170,7 +170,7 @@
 							}}</text
 							><image
 								class="calendar-icon"
-								:src="art('calendar.svg')"
+								:src="art('calendar.png')"
 								mode="aspectFit"
 						/></view>
 					</picker>
