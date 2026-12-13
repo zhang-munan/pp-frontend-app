@@ -15,3 +15,7 @@ npm-debug.log*
 *.njsproj
 *.sln
 *.sw*
+
+# 微信上传密钥（绝不入库）
+private.*.key
+*.key

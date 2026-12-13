@@ -1,4 +1,4 @@
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import { router, useStore } from "@/.cool";
 import { myPets, healthList, type PetInfo, type PetHealth } from "@/api/pet";
 import { myPlants, water, undoWater, type PlantInfo } from "@/api/plant";
@@ -153,6 +153,17 @@ const loading = ref(false),
 	undoIds = ref<number[]>([]),
 	undoMessage = ref(""),
 	unread = ref(0);
+const canUndo = computed(() => !!undoMessage.value && !pending.value.length);
+
+// 仅在撤销按钮可用时计时，保留 undoIds 供绿叶子页展示浇水完成卡片。
+watch(canUndo, (enabled, _, onCleanup) => {
+	if (!enabled) return;
+	const timer = setTimeout(() => {
+		undoMessage.value = "";
+	}, 5000);
+	onCleanup(() => clearTimeout(timer));
+});
+
 let inflight: Promise<void> | null = null;
 let ownerVersion = 0;
 let refreshVersion = 0;
@@ -274,7 +285,7 @@ export function useMaoyu() {
 			pending.value = pending.value.filter((id) => !targets.some((p) => p.id === id));
 	}
 	async function undo() {
-		if (pending.value.length || !undoIds.value.length || !requireLogin()) return;
+		if (!canUndo.value || !undoIds.value.length || !requireLogin()) return;
 		const version = ownerVersion;
 		pending.value = [...undoIds.value];
 		let failed: number[] = [];

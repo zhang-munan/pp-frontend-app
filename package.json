@@ -19,6 +19,8 @@
   },
   "scripts": {
     "check:mobile": "node scripts/check-mobile.mjs",
-    "check:wxss-selectors": "node scripts/check-selector-compat.mjs"
+    "check:wxss-selectors": "node scripts/check-selector-compat.mjs",
+    "upload:wx": "node scripts/upload-wx.mjs",
+    "upload:wx:rebuild": "node scripts/upload-wx.mjs --rebuild"
   }
 }

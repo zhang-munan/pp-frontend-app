@@ -293,9 +293,9 @@
 						<MIcon name="camera" color="muted" :size="24" /><text>添加照片</text>
 					</button>
 					<view v-for="(p, i) in photos" :key="p.src" class="daily-photo">
-						<image :src="p.src" mode="aspectFill" @tap="preview(i)" />
+						<image class="daily-photo-thumb" :src="p.src" mode="aspectFill" @tap="preview(i)" />
 						<button v-if="!done" class="m-plain photo-remove" :disabled="dailyLocked" :aria-label="'移除第 ' + (i + 1) + ' 张照片'" @tap="photos.splice(i, 1)">
-							<MIcon name="close" color="white" :size="12" />
+							<view class="photo-remove-mark"><MIcon name="close" color="white" :size="12" /></view>
 						</button>
 					</view>
 				</view>
@@ -451,10 +451,10 @@ const DAILY_ICONS: Record<string, string> = {
 	美容: "groom",
 	剪指甲: "trim",
 	遛狗: "walk",
-	铲屎: "litter",
+	逗猫: "teaser",
 	陪伴: "companion"
 };
-const DAILY_ORDER = ["喂食", "洗澡", "美容", "剪指甲", "遛狗", "铲屎", "陪伴"];
+const DAILY_ORDER = ["喂食", "洗澡", "美容", "剪指甲", "遛狗", "逗猫", "陪伴"];
 const { visiblePets, refresh } = useMaoyu(),
 	petId = ref(0),
 	type = ref(2),
@@ -532,12 +532,15 @@ const lastWeight = computed(() => {
 });
 const dailyLocked = computed(() => saving.value || done.value > 0);
 const dailyItems = computed(() => {
-	const items = presets.value.daily;
+	// 兼容旧版预设和请求失败的情况，只更新选项，保留历史记录的原始名称。
+	const items = presets.value.daily.filter((item) => item !== "铲屎");
+	if (pet.value?.species === 0 && !items.includes("逗猫")) items.push("逗猫");
+	if (pet.value?.species === 1 && !items.includes("遛狗")) items.push("遛狗");
 	return [...DAILY_ORDER.filter((item) => items.includes(item)), ...items.filter((item) => !DAILY_ORDER.includes(item))];
 });
 function dailyIcon(item: string) {
 	const icon = DAILY_ICONS[item];
-	return asset(icon ? "daily/" + icon + ".png" : "icons/paw-green.png");
+	return icon ? asset("daily/" + icon + ".png") : asset("icons/paw-green.png");
 }
 const dewormBrands = computed(() => ["不填写", ...presets.value.dewormBrands, "自定义品牌 / 药名"]);
 const dewormBrandIndex = computed(() =>
@@ -1007,7 +1010,7 @@ onLoad(async (opts) => {
 	color: #737d8b;
 	font-size: 11px;
 }
-.daily-photo image { width: 100%; height: 100%; border-radius: 8px; }
+.daily-photo-thumb { width: 100%; height: 100%; border-radius: 8px; }
 .daily-remark-box {
 	position: relative;
 	margin-top: 6px;
@@ -1549,18 +1552,8 @@ onLoad(async (opts) => {
 	width: 100%;
 	height: 100%;
 }
-.photo-remove {
+.m-plain.photo-remove {
 	position: absolute;
-}
-.daily-photo .photo-remove {
-	top: 4px;
-	right: 4px;
-	width: 20px;
-	height: 20px;
-	border-radius: 50%;
-	background: #0000008c;
-}
-.photo-item .photo-remove {
 	top: 0;
 	right: 0;
 	width: 44px;

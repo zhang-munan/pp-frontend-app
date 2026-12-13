@@ -30,7 +30,7 @@ pnpm install --frozen-lockfile --prod=false
 
 ### 手机端插图和图标云存储
 
-手机端插图和 `static/maoyu/icons` 下的 `MIcon` 图标由 `utils/assets.ts` 统一解析。`VITE_APP_OSS_ON=on` 时使用配置的 OSS 域名和版本目录，设为 `off` 时读取本地 `static/maoyu`。`static/tabbar` 下的图标始终随包加载，不进入 OSS 上传目录。
+手机端插图和 `static/maoyu/icons` 下的 `MIcon` 图标由 `utils/assets.ts` 统一解析。`VITE_APP_OSS_ON=on` 时使用配置的 OSS 域名和版本目录，设为 `off` 时读取本地 `static/maoyu`。`static/tabbar` 的底部导航图标和 `static/daily` 的打卡选项图标始终随包加载，不进入 OSS 上传目录。
 
 各端统一使用 PNG 图标，按用途放在 `static/maoyu` 的原有子目录中，底部导航图标放在 `static/tabbar`。
 

@@ -108,22 +108,18 @@
 					</button>
 				</view>
 				<view class="m-note buy-note">核心记录与提醒永久免费。</view>
-				<template v-if="canBuy">
-					<view class="agree" @tap="agreed = !agreed"
-						><view class="checkbox" :class="{ checked: agreed }"
-							><MIcon v-if="agreed" name="check" color="white" :size="12" /></view
-						><text>我已阅读并同意</text
-						><text class="m-green" @tap.stop="openAgreement"
-							>《毛与叶 Plus 服务协议》</text
-						></view
-					>
-					<view class="m-note buy-note">一次性购买，不自动续费。</view>
-					<button class="m-button full" :disabled="!agreed || !selected" @tap="buy">
-						{{ status?.isPlus ? "立即续费" : "立即开通" }}
-					</button>
-				</template>
-				<button v-else-if="guest" class="m-button full" @tap="requireLogin()">登录后查看开通方式</button>
-				<view v-else class="m-note buy-note">毛与叶暂未开放 iOS 会员购买。</view>
+				<view class="agree" @tap="agreed = !agreed"
+					><view class="checkbox" :class="{ checked: agreed }"
+						><MIcon v-if="agreed" name="check" color="white" :size="12" /></view
+					><text>我已阅读并同意</text
+					><text class="m-green" @tap.stop="openAgreement"
+						>《毛与叶 Plus 服务协议》</text
+					></view
+				>
+				<view class="m-note buy-note">一次性购买，不自动续费。</view>
+				<button class="m-button full" :disabled="!agreed || !selected" @tap="buy">
+					{{ status?.isPlus ? "立即续费" : "立即开通" }}
+				</button>
 			</template>
 			<view v-if="!guest" class="m-row member-links"
 				><button class="m-plain m-link" @tap="open('orders')">购买记录</button
@@ -144,7 +140,6 @@ import {
 	orderList,
 	type OrderInfo,
 	productList,
-	isIOS,
 	PLAN_NAMES,
 	type MemberStatus,
 	type ProductInfo
@@ -169,7 +164,6 @@ const benefits = [
 	{ icon: "crown", title: "专属皮肤与徽章", desc: "完整版年度报告，记录与爱宠的独特旅程" }
 ];
 const selected = computed(() => products.value.find((p) => p.id === selectedId.value));
-const canBuy = computed(() => !isIOS() || !!status.value?.iosPayEnabled);
 function openAgreement() {
 	open("legal-document", "type=plus_agreement");
 }

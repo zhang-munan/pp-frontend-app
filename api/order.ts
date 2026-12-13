@@ -26,7 +26,6 @@ export interface MemberStatus {
   isLifetime: boolean
   expireTime: string | null
   firstYearUsed: boolean
-  iosPayEnabled: boolean
   free: { pets: number; plants: number; aiAsk: number; aiIdentify: number }
 }
 
@@ -71,14 +70,15 @@ export function productList() {
   return request<ProductInfo[]>({ url: `${PRODUCT}/list` })
 }
 
-/** 当前运行平台，iOS 需由后端决定是否允许购买 */
+/** 小程序订单按支付渠道标记，所有手机系统共用微信小程序收银台。 */
 export function currentPlatform(): string {
+  // #ifdef MP-WEIXIN
+  return 'mp-weixin'
+  // #endif
+  // #ifndef MP-WEIXIN
   const info = uni.getSystemInfoSync()
   return String(info.osName || info.platform || '').toLowerCase()
-}
-
-export function isIOS() {
-  return currentPlatform() === 'ios'
+  // #endif
 }
 
 export function createOrder(productId: number) {
@@ -142,6 +142,13 @@ function wxLoginCode(): Promise<string> {
 function requestWxPayment(params: WxPayParams): Promise<void> {
   return new Promise((resolve, reject) => {
     // #ifdef MP-WEIXIN
+    if (
+      !params?.timeStamp || !params.nonceStr || !params.signType || !params.paySign ||
+      !/^prepay_id=.+/.test(params.package) || params.package.includes('undefined') || params.package.includes('null')
+    ) {
+      reject(new Error('微信小程序支付参数不完整'))
+      return
+    }
     uni.requestPayment({
       provider: 'wxpay',
       timeStamp: params.timeStamp,
@@ -150,8 +157,10 @@ function requestWxPayment(params: WxPayParams): Promise<void> {
       signType: params.signType,
       paySign: params.paySign,
       success: () => resolve(),
-      fail: (err: any) =>
-        reject(new Error(String(err?.errMsg || '').includes('cancel') ? '已取消支付' : '支付失败，请重试'))
+      fail: (err: any) => {
+        const reason = String(err?.errMsg || '')
+        reject(new Error(reason.includes('cancel') ? '已取消支付' : reason || '微信支付失败，请重试'))
+      }
     })
     return
     // #endif
