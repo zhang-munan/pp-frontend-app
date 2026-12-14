@@ -5,7 +5,7 @@ export const createProxy = (appHost = "") => ({
 		// 官方测试地址
 		// target: "https://show.cool-admin.com/api",
 		// 本地地址
-		target: "http://192.168.10.115:8301",
+		target: "http://localhost:8301",
 		changeOrigin: true,
 		rewrite: (path: string) => path.replace("/dev", "")
 	},

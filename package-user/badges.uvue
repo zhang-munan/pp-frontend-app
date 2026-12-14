@@ -9,12 +9,13 @@
 						v-for="t in THEMES"
 						:key="t.key"
 						class="m-plain theme"
+						:aria-pressed="picked === t.key"
 						@tap="picked = t.key"
 					>
 						<view
 							class="swatch"
 							:class="{ on: picked === t.key }"
-							:style="{ background: t.color }"
+							:style="{ backgroundColor: t.color, borderColor: picked === t.key ? t.color : '#e3e6e1' }"
 						/><text>{{ t.name }}</text>
 					</button></view
 				></view
@@ -42,13 +43,13 @@
 					:class="{ earned: b.earned && isPlus }"
 					><view class="badge-icon"
 						><image
-							v-if="badgeArt(b.key, b.earned && isPlus)"
+							v-if="BADGE_ART[b.key]"
 							class="badge-image"
 							:src="badgeArt(b.key, b.earned && isPlus)"
 							mode="aspectFit" />
 						<MIcon
 							v-else
-							:name="ICONS[b.key] || 'leaf'"
+							name="leaf"
 							:color="b.earned && isPlus ? 'green' : 'muted'"
 							:size="34" /></view
 					><view class="m-name">{{ b.name }}</view
@@ -77,22 +78,20 @@ import MIcon from "@/components/MIcon.uvue";
 import { badges, type Badge } from "@/api/care";
 import { open, requireLogin, asset } from "@/composables/maoyu";
 import { THEMES, currentTheme, setTheme } from "@/utils/theme";
-const ICONS: Record<string, string> = {
-	care: "leaf",
-	water: "water",
-	year: "calendar",
-	health: "vaccine",
-	album: "camera"
+const BADGE_ART: Record<string, { locked: string; earned: string }> = {
+	care: { locked: "care-locked", earned: "care" },
+	water: { locked: "water", earned: "water-earned" },
+	year: { locked: "year", earned: "year-earned" },
+	health: { locked: "health-locked", earned: "health" },
+	album: { locked: "album-locked", earned: "album" }
 };
 const info = ref<{ isPlus: boolean; earned: number; list: Badge[] } | null>(null),
 	picked = ref(currentTheme());
 const isPlus = computed(() => !!info.value?.isPlus);
 const color = computed(() => THEMES.find((t) => t.key === picked.value)?.color || THEMES[0].color);
 function badgeArt(key: string, unlocked: boolean) {
-	if ((key === "care" && unlocked) || (["water", "year"].includes(key) && !unlocked)) {
-		return asset("mine-design/badge-" + key + ".webp");
-	}
-	return "";
+	const art = BADGE_ART[key];
+	return asset("mine-design/badge-" + (unlocked ? art.earned : art.locked) + ".webp");
 }
 function apply() {
 	if (!isPlus.value) return open("membership");
@@ -106,29 +105,36 @@ onShow(async () => {
 });
 </script>
 <style scoped>
-.theme-card {
+.m-card.theme-card {
 	display: flex;
 	flex-direction: row;
 	gap: 12px;
+	padding: 13px;
+	min-height: 185px;
+	align-items: center;
 }
 .themes {
-	gap: 14px;
+	gap: 8px;
 	margin-top: 16px;
 }
 .theme {
+	flex-shrink: 0;
 	flex-direction: column;
 	gap: 6px;
-	font-size: 12px;
+	font-size: 10px;
 }
 .swatch {
-	width: 48px;
-	height: 48px;
+	box-sizing: border-box;
+	width: 45px;
+	height: 45px;
 	border-radius: 50%;
-	border: 3px solid #fff;
-	box-shadow: 0 0 0 1px #e3e6e1;
+	border: 1px solid;
+	padding: 4px;
+	background-clip: content-box;
 }
 .swatch.on {
-	box-shadow: 0 0 0 2px #48aa7b;
+	border-width: 2px;
+	padding: 3px;
 }
 .badge-grid {
 	display: grid;
@@ -137,6 +143,7 @@ onShow(async () => {
 	margin-top: 14px;
 }
 .badge {
+	min-width: 0;
 	border: 1px solid #eceee9;
 	border-radius: 12px;
 	padding: 12px 8px;
@@ -154,16 +161,16 @@ onShow(async () => {
 	font-size: 14px;
 }
 .badge-icon {
-	width: 54px;
-	height: 54px;
-	border-radius: 14px;
-	background: #f1f3f0;
+	width: 100%;
+	height: 83px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 }
-.badge.earned .badge-icon {
-	background: #d9f0e1;
+.badge-image {
+	width: 72px;
+	max-width: 100%;
+	height: 82px;
 }
 .got {
 	font-size: 11px;
@@ -186,21 +193,6 @@ onShow(async () => {
 .plus-tip {
 	margin-top: 12px;
 }
-.m-card.theme-card {
-	padding: 13px;
-	min-height: 185px;
-	align-items: center;
-}
-.themes {
-	gap: 11px;
-}
-.theme {
-	font-size: 10px;
-}
-.swatch {
-	width: 41px;
-	height: 41px;
-}
 .preview {
 	width: 108px;
 	height: 159px;
@@ -209,6 +201,16 @@ onShow(async () => {
 	overflow: hidden;
 	position: relative;
 	flex-shrink: 0;
+}
+@media (max-width: 350px) {
+	.preview {
+		width: 88px;
+		height: 130px;
+	}
+	.preview .preview-dot {
+		bottom: 34px;
+		left: 11px;
+	}
 }
 .theme-image {
 	width: 100%;
@@ -221,15 +223,6 @@ onShow(async () => {
 	position: absolute;
 	bottom: 43px;
 	left: 14px;
-}
-.badge-image {
-	width: 72px;
-	height: 82px;
-}
-.badge-icon {
-	background: transparent;
-	width: 74px;
-	height: 83px;
 }
 .m-button.full {
 	margin-top: auto;
