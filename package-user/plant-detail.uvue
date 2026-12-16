@@ -6,8 +6,8 @@
 		<template v-if="plant">
 			<view class="m-card plant-overview">
 				<view class="overview-body">
-					<image
-						class="detail-photo"
+					<view class="detail-photo"><MAlbumEntry :id="plant?.id || 0" place="plant" /><image
+						class="detail-photo-inner"
 						:src="
 							plant.avatar && !photoFailed
 								? photo(plant)
@@ -16,7 +16,7 @@
 						mode="aspectFill"
 						@error="photoFailed = true"
 					/>
-					<view class="plant-identity">
+					</view><view class="plant-identity">
 						<text class="detail-name">{{ plant.name }}</text>
 						<text v-if="plant.status" class="status-badge">{{
 							PLANT_STATUS_NAMES[plant.status]
@@ -197,6 +197,7 @@
 	</MPage>
 </template>
 <script setup lang="ts">
+import MAlbumEntry from "@/components/MAlbumEntry.uvue";
 import { ref, computed, watch } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
@@ -348,7 +349,8 @@ onShow(async () => {
 	flex-direction: row;
 	gap: 16px;
 }
-.detail-photo {
+.detail-photo-inner{width:100%;height:100%;border-radius:11px}
+.detail-photo {position:relative;
 	width: 62.6%;
 	height: 190px;
 	border-radius: 11px;

@@ -41,6 +41,7 @@ export interface PetHealth {
   remind?: number
   remark?: string
   attachments?: string
+  media?:string[]
   /** 后端解析好的照片 */
   photos?: string[]
   /** 后端解析好的用药时间 */

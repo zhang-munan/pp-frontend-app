@@ -47,9 +47,9 @@
 					><view class="strip-row"
 						><image
 							v-for="p in growth.photos"
-							:key="p.id"
+							:key="p.id+'-'+p.photo"
 							class="thumb"
-							:class="{ chosen: (picking === 0 ? before : after)?.id === p.id }"
+							:class="{ chosen: (picking === 0 ? before : after)?.photo === p.photo }"
 							:src="p.photo"
 							mode="aspectFill"
 							@tap="choose(p)" /></view
@@ -129,7 +129,7 @@ const diff = computed(() => {
 	return a > 0 && b > 0 ? Math.round((b - a) * 10) / 10 : null;
 });
 function choose(p: PlantCare) {
-	if (p.id === (picking.value === 0 ? after.value?.id : before.value?.id)) {
+	if (p.photo === (picking.value === 0 ? after.value?.photo : before.value?.photo)) {
 		message.value = "请选择两条不同的成长记录";
 		return;
 	}

@@ -1,7 +1,7 @@
 <template>
 	<MPage :title="TITLES[type] || '记录养护'" back :layout="growthOnly ? 'care-design-page' : ''">
 		<view v-if="plant && !growthOnly" class="m-sub plant-line"
-			>{{ plant.name }} · {{ plant.speciesName || "绿植" }}</view
+			>{{ plant?.name }} · {{ plant?.speciesName || "绿植" }}</view
 		>
 		<view v-if="!growthOnly" class="m-card"
 			><text class="m-label">养护类型</text
@@ -17,25 +17,15 @@
 				</button></view
 			></view
 		>
-		<view v-if="type !== 0" class="m-card" :class="{ 'growth-card': growthOnly }">
-			<view class="m-label">添加照片 <text class="optional">（可选）</text></view>
-			<view class="photo-row" :class="{ 'growth-photos': growthOnly }">
-				<button class="upload m-plain" aria-label="上传照片" @tap="choosePhoto">
-					<image v-if="localPhoto" :src="localPhoto" mode="aspectFill" class="preview" />
-					<view v-else class="placeholder"
-						><MIcon name="camera" :size="29" /><text class="m-sub"
-							>点击上传照片</text
-						></view
-					>
-				</button>
-				<image
-					v-if="growthOnly"
-					class="photo-example"
-					:src="asset('care-design/growth-upload.webp')"
-					mode="aspectFill"
-				/>
-			</view>
-		</view>
+		<view class="m-card"
+			><MediaPicker
+				v-model="media"
+				optional
+				:disabled="saving"
+				:hint="
+					'保存后同步到' + (plant?.name || '植物') + '的相册，照片可用于生长对比'
+				" /><SpaceMeter :space="space"
+		/></view>
 		<view class="m-card" :class="{ 'growth-card': growthOnly }"
 			><text class="m-label">记录日期</text
 			><picker
@@ -111,8 +101,10 @@
 import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
-import { upload } from "@/.cool";
-import { addCare, CARE_TYPE_NAMES, MILESTONES, water } from "@/api/plant";
+import { type Media, type Space, summary, uploadMedia, cancelMedia } from "@/api/album";
+import MediaPicker from "@/components/MediaPicker.uvue";
+import SpaceMeter from "@/components/SpaceMeter.uvue";
+import { addCare, CARE_TYPE_NAMES, MILESTONES } from "@/api/plant";
 import { useMaoyu, dateKey, requireLogin, asset } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
 const growthMilestones = ["新叶", "开花", "长高", "换盆"];
@@ -123,7 +115,7 @@ const milestoneIcons: Record<string, string> = {
 	换盆: "home"
 };
 const growthOnly = ref(false);
-const TYPES = [3, 1, 2, 5, 4];
+const TYPES = [3, 0, 1, 2, 5, 4];
 const CALENDAR_TYPES = [0, 1, 2, 5, 3, 4];
 const fromCalendar = ref(false);
 const TITLES: Record<number, string> = {
@@ -137,7 +129,8 @@ const TITLES: Record<number, string> = {
 const { visiblePlants, refresh } = useMaoyu(),
 	plantId = ref(0),
 	type = ref(3),
-	localPhoto = ref(""),
+	media = ref<Media[]>([]),
+	space = ref<Space | null>(null),
 	occurDate = ref(dateKey()),
 	milestone = ref(""),
 	height = ref(""),
@@ -150,19 +143,18 @@ function switchType(t: number) {
 	if (t !== 3) milestone.value = "";
 	if (t !== 2 && t !== 3) height.value = "";
 }
-function choosePhoto() {
-	uni.chooseImage({
-		count: 1,
-		sizeType: ["compressed"],
-		success: (r) => (localPhoto.value = r.tempFilePaths[0])
-	});
-}
+onShow(async () => {
+	if (plantId.value > 0) space.value = await summary().catch(() => null);
+});
+onUnload(() => {
+	cancelMedia(media.value);
+});
 async function save() {
 	if (saving.value) return;
 	message.value = "";
 	if (
 		type.value === 3 &&
-		!localPhoto.value &&
+		!media.value.length &&
 		!milestone.value &&
 		!height.value.trim() &&
 		!remark.value.trim()
@@ -182,22 +174,17 @@ async function save() {
 	}
 	saving.value = true;
 	try {
-		if (type.value === 0) await water(plantId.value, occurDate.value);
-		else {
-			const photoUrl = localPhoto.value
-				? await upload(localPhoto.value, { purpose: "plant" })
-				: undefined;
-			await addCare({
-				plantId: plantId.value,
-				type: type.value,
-				occurDate: occurDate.value,
-				photo: photoUrl,
-				height: h,
-				milestone: milestone.value || undefined,
-				remark: remark.value.trim() || undefined
-			});
-		}
-		await refresh();
+		const savedMedia = await uploadMedia(media.value);
+		await addCare({
+			plantId: plantId.value,
+			type: type.value,
+			occurDate: occurDate.value,
+			media: savedMedia,
+			height: h,
+			milestone: milestone.value || undefined,
+			remark: remark.value.trim() || undefined
+		});
+		await refresh().catch(() => null);
 		uni.showToast({ title: "已记录" });
 		uni.navigateBack({ fail: () => uni.switchTab({ url: "/pages/plant" }) });
 	} catch (e) {
@@ -221,26 +208,6 @@ onLoad(async (opts) => {
 .plant-line {
 	margin: 0 4px 10px;
 }
-.upload {
-	width: 100%;
-	height: 180px;
-	border: 1px dashed #c9d3cc;
-	border-radius: 12px;
-	overflow: hidden;
-	margin-top: 8px;
-}
-.preview {
-	width: 100%;
-	height: 100%;
-}
-.placeholder {
-	height: 100%;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: center;
-	gap: 8px;
-}
 .count {
 	text-align: right;
 }
@@ -254,23 +221,6 @@ onLoad(async (opts) => {
 	font-size: 12px;
 	font-weight: 400;
 	color: #545c68;
-}
-.growth-photos {
-	display: flex;
-	flex-direction: row;
-	gap: 9px;
-}
-.growth-photos .upload {
-	width: 41%;
-	height: 154px;
-	background: #f8f8f7;
-	margin-top: 0;
-}
-.photo-example {
-	flex: 1;
-	min-width: 0;
-	height: 154px;
-	border-radius: 10px;
 }
 .growth-card .m-input {
 	height: 37px;

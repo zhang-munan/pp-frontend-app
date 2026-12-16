@@ -1,0 +1,561 @@
+<template>
+	<MPage :title="name ? name + '的相册' : '相册'" back :back-action="back" layout="album-page">
+		<view class="album-tabs m-between">
+			<view class="m-row filters"
+				><button
+					v-for="(label, i) in types"
+					:key="label"
+					class="m-plain album-tab"
+					:class="{ current: filter === i }"
+					@tap="setType(i)"
+				>
+					{{ label }}
+				</button></view
+			>
+			<button class="m-plain choose-source" @tap="chooseSource">
+				{{ sources[source] }} ⌄
+			</button>
+		</view>
+		<view v-if="error" class="m-error" @tap="load(true)">{{ error }} · 重试</view>
+		<view v-if="!error && !busy && !list.length" class="empty-album">
+			<image
+				class="empty-art"
+				mode="aspectFit"
+				:src="kind === 'pet' ? asset('cat-leaves.png') : asset('ui-audit/empty-pot.webp')"
+			/>
+			<view class="m-heading">{{
+				filter || source
+					? "没有符合条件的内容"
+					: readonly
+						? "暂无照片和视频"
+						: "给" + name + "拍张照片吧"
+			}}</view>
+			<button v-if="filter || source" class="m-plain m-link" @tap="reset">查看全部</button>
+			<text class="m-sub" v-else
+				>上传和{{ kind === "pet" ? "打卡" : "养护" }}的照片、视频都会出现在这里</text
+			>
+		</view>
+		<view v-for="g in groups" :key="g.day" class="day">
+			<view class="m-between day-header"
+				><view class="m-row"
+					><text class="m-name">{{ dateLabel(g.day) }}</text
+					><text class="m-sub">{{ week(g.day) }}</text></view
+				><button
+					v-if="!readonly"
+					class="m-plain m-link select-day"
+					@tap="selectDay(g.items)"
+				>
+					{{ selecting ? "全选当日" : "选择" }}
+				</button></view
+			>
+			<view class="mosaic">
+				<view class="square" v-for="item in g.items" :key="item.id" @tap="tapItem(item)">
+					<image
+						class="photo"
+						:src="item.poster || item.url"
+						mode="aspectFill"
+						lazy-load
+					/>
+					<text v-if="item.source !== 'upload'" class="origin">{{
+						sourceName(item.source)
+					}}</text>
+					<text v-if="item.duration" class="runtime"
+						>▶ {{ lengthText(item.duration) }}</text
+					>
+					<view
+						v-if="selecting"
+						class="circle-choice"
+						:class="{ chosen: selected.includes(item.id) }"
+						><MIcon
+							v-if="selected.includes(item.id)"
+							name="check"
+							color="white"
+							:size="15"
+					/></view>
+				</view>
+			</view>
+		</view>
+		<button
+			v-if="list.length < total"
+			class="m-plain m-link more-media"
+			:disabled="busy"
+			@tap="load(false)"
+		>
+			加载更多
+		</button>
+		<view class="m-note" v-if="total">{{ total - videos }} 张照片 · {{ videos }} 段视频</view>
+		<view class="album-gap" />
+		<view v-if="!readonly" class="album-footer">
+			<view v-if="selecting" class="m-between"
+				><button class="m-plain m-link" @tap="cancelSelect">取消</button
+				><text>已选 {{ selected.length }} 项</text
+				><button
+					class="m-plain remove-button"
+					:disabled="!selected.length"
+					@tap="remove(selected)"
+				>
+					移除
+				</button></view
+			>
+			<template v-else
+				><SpaceMeter :space="space" /><button
+					class="m-button full album-action"
+					@tap="upload"
+				>
+					<MIcon name="plus" color="white" :size="20" />上传照片或视频
+				</button></template
+			>
+		</view>
+		<view v-for="current in viewing" :key="current.id" class="viewer">
+			<view class="m-between detail-bar"
+				><button class="m-plain m-link" @tap="detail = null">关闭预览</button
+				><text>{{ current.day }}</text></view
+			>
+			<video
+				v-if="current.duration"
+				class="movie"
+				:src="current.url"
+				:poster="current.poster"
+				controls
+				autoplay
+			/>
+			<image
+				v-else
+				class="movie"
+				mode="aspectFit"
+				:src="current.url"
+				@tap="preview(current)"
+			/>
+			<view class="m-between detail-bar"
+				><text class="m-name">{{ name }} · {{ sourceName(current.source) }}</text
+				><text class="m-sub">{{ units(current.sizeBytes) }}</text></view
+			>
+			<button
+				v-if="current.recordId"
+				class="m-card m-plain full m-between"
+				@tap="record(current)"
+			>
+				查看原记录 <MIcon name="chevron" color="muted" :size="15" />
+			</button>
+			<view class="m-between detail-bar"
+				><button class="m-plain m-link" @tap="download(current)">保存到本机</button
+				><button v-if="!readonly" class="m-plain remove-button" @tap="remove([current.id])">
+					从相册移除
+				</button></view
+			>
+		</view>
+	</MPage>
+</template>
+<script setup lang="ts">
+import { ref, computed } from "vue";
+import {
+	pageOf,
+	summary,
+	removeMedia,
+	units,
+	lengthText,
+	type AlbumItem,
+	type Space
+} from "@/api/album";
+import MPage from "@/components/MPage.uvue";
+import MIcon from "@/components/MIcon.uvue";
+import SpaceMeter from "@/components/SpaceMeter.uvue";
+import { open, dateKey, asset } from "@/composables/maoyu";
+import { errorMessage } from "@/utils/error";
+const types = ["全部", "照片", "视频"],
+	kind = ref("pet"),
+	profileId = ref(0),
+	name = ref(""),
+	filter = ref(0),
+	source = ref(0),
+	readonly = ref(true),
+	list = ref<AlbumItem[]>([]),
+	page = ref(1),
+	total = ref(0),
+	videos = ref(0),
+	busy = ref(false),
+	error = ref(""),
+	space = ref<Space | null>(null),
+	selected = ref<number[]>([]),
+	selecting = ref(false),
+	detail = ref<AlbumItem | null>(null);
+const viewing = computed(() => (detail.value ? [detail.value] : []));
+function back() {
+	if (detail.value) {
+		detail.value = null;
+		return true;
+	}
+	if (selecting.value) {
+		cancelSelect();
+		return true;
+	}
+	return false;
+}
+const sources = computed(() =>
+	kind.value === "pet"
+		? ["全部来源", "相册上传", "打卡记录"]
+		: ["全部来源", "相册上传", "养护打卡", "成长记录"]
+);
+const groups = computed(() => {
+	const rows: { day: string; items: AlbumItem[] }[] = [];
+	for (const item of list.value) {
+		if (rows[rows.length - 1]?.day !== item.day) rows.push({ day: item.day, items: [] });
+		rows[rows.length - 1].items.push(item);
+	}
+	return rows;
+});
+function sourceName(s: string) {
+	return s === "checkin"
+		? "打卡"
+		: s === "growth"
+			? "成长"
+			: s === "upload"
+				? "相册上传"
+				: "养护";
+}
+function dateLabel(d: string) {
+	return (
+		(d.slice(0, 4) === dateKey().slice(0, 4) ? "" : d.slice(0, 4) + "年") +
+		Number(d.slice(5, 7)) +
+		"月" +
+		Number(d.slice(8, 10)) +
+		"日"
+	);
+}
+function week(d: string) {
+	return "星期" + "日一二三四五六"[new Date(d.replace(/-/g, "/")).getDay()];
+}
+let run = 0;
+async function load(reset: boolean) {
+	const serial = ++run;
+	if (reset) {
+		page.value = 1;
+		cancelSelect();
+		list.value = [];
+		total.value = 0;
+		readonly.value = true;
+		space.value = null;
+		detail.value = null;
+	}
+	busy.value = true;
+	error.value = "";
+	try {
+		const result = await pageOf({
+			kind: kind.value,
+			profileId: profileId.value,
+			type: ["all", "photo", "video"][filter.value],
+			source: ["all", "upload", kind.value === "pet" ? "checkin" : "care", "growth"][
+				source.value
+			],
+			page: page.value
+		});
+		if (serial !== run) return;
+		if (!result) throw new Error("相册加载失败");
+		name.value = result.name;
+		readonly.value = result.readonly;
+		total.value = result.total;
+		videos.value = result.videos;
+		list.value = reset ? result.list : list.value.concat(result.list);
+		page.value++;
+		if (reset && !result.readonly) space.value = await summary().catch(() => null);
+	} catch (e) {
+		if (serial === run) error.value = errorMessage(e);
+	} finally {
+		if (serial === run) busy.value = false;
+	}
+}
+function setType(i: number) {
+	filter.value = i;
+	load(true);
+}
+function reset() {
+	source.value = 0;
+	setType(0);
+}
+function chooseSource() {
+	uni.showActionSheet({
+		itemList: sources.value,
+		success: (r) => {
+			source.value = r.tapIndex;
+			load(true);
+		}
+	});
+}
+function selectDay(items: AlbumItem[]) {
+	selecting.value = true;
+	selected.value = Array.from(new Set([...selected.value, ...items.map((i) => i.id)])).slice(
+		0,
+		100
+	);
+}
+function cancelSelect() {
+	selected.value = [];
+	selecting.value = false;
+}
+function tapItem(item: AlbumItem) {
+	if (!selecting.value) {
+		detail.value = item;
+		return;
+	}
+	const arr = selected.value,
+		i = arr.indexOf(item.id);
+	if (i >= 0) arr.splice(i, 1);
+	else if (arr.length < 100) arr.push(item.id);
+}
+function preview(item: AlbumItem) {
+	uni.previewImage({
+		urls: list.value.filter((x) => !x.duration).map((x) => x.url),
+		current: item.url
+	});
+}
+function record(item: AlbumItem) {
+	detail.value = null;
+	if (kind.value === "plant")
+		open(
+			"plant-growth",
+			"plantId=" +
+				profileId.value +
+				"&recordId=" +
+				item.recordId +
+				"&readonly=" +
+				Number(readonly.value)
+		);
+	else
+		open(
+			"pet-records",
+			"petId=" +
+				profileId.value +
+				"&type=5&recordId=" +
+				item.recordId +
+				"&readonly=" +
+				Number(readonly.value)
+		);
+}
+function download(item: AlbumItem) {
+	// #ifdef H5
+	const a = document.createElement("a");
+	a.href = item.url;
+	a.download = "";
+	a.target = "_blank";
+	a.rel = "noopener";
+	a.click();
+	// #endif
+	// #ifdef MP-WEIXIN
+	const fail = () => uni.showToast({ title: "保存失败，请检查相册权限", icon: "none" });
+	uni.downloadFile({
+		url: item.url,
+		fail,
+		success: (r) => {
+			const opts = {
+				filePath: r.tempFilePath,
+				success: () => uni.showToast({ title: "已保存" }),
+				fail
+			};
+			if (item.duration) uni.saveVideoToPhotosAlbum(opts);
+			else uni.saveImageToPhotosAlbum(opts);
+		}
+	});
+	// #endif
+}
+function remove(ids: number[]) {
+	const linked = list.value.some((i) => ids.includes(i.id) && i.recordId);
+	const bytes = list.value
+		.filter((i) => ids.includes(i.id) && !i.recordId)
+		.reduce((n, i) => n + Number(i.sizeBytes), 0);
+	uni.showModal({
+		title: "移除 " + ids.length + " 项？",
+		content:
+			(linked ? "打卡和养护附件仍在原记录中，不会释放空间。" : "") +
+			(bytes
+				? "直接上传的文件删除后最多可释放 " + units(bytes) + "，仍在使用的文件会保留。"
+				: ""),
+		confirmText: "移除",
+		success: async (r) => {
+			if (!r.confirm) return;
+			try {
+				await removeMedia(ids);
+				detail.value = null;
+				await load(true);
+			} catch (e) {
+				error.value = errorMessage(e);
+			}
+		}
+	});
+}
+function upload() {
+	open(
+		"album-upload",
+		"kind=" +
+			kind.value +
+			"&profileId=" +
+			profileId.value +
+			"&name=" +
+			encodeURIComponent(name.value)
+	);
+}
+onLoad((o) => {
+	kind.value = o?.kind || "pet";
+	profileId.value = Number(o?.profileId);
+});
+onShow(() => {
+	if (profileId.value) load(true);
+});
+onReachBottom(() => {
+	if (!busy.value && list.value.length < total.value) load(false);
+});
+</script>
+<style scoped>
+.album-tabs {
+	margin-bottom: 17px;
+	border-bottom: 1px solid #e5ebe6;
+}
+.filters {
+	gap: 23px;
+}
+.album-tabs .album-tab,
+.album-tabs .choose-source {
+	position: relative;
+	height: 45px;
+	color: #64726b;
+	font-size: 15px;
+}
+.album-tabs .album-tab.current {
+	font-weight: 600;
+	color: #179862;
+}
+.album-tab.current::before {
+	content: "";
+	position: absolute;
+	bottom: 0;
+	left: 12%;
+	width: 76%;
+	height: 3px;
+	border-radius: 4px;
+	background: #28a872;
+}
+.album-tabs .choose-source,
+.day .select-day {
+	font-size: 13px;
+	color: #557266;
+}
+.day {
+	margin-bottom: 17px;
+}
+.day-header {
+	min-height: 36px;
+	margin-bottom: 5px;
+}
+.mosaic {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 5px;
+}
+.square {
+	height: 0;
+	padding-top: 100%;
+	position: relative;
+	overflow: hidden;
+	border-radius: 10px;
+	background: #e8efe9;
+}
+.photo {
+	width: 100%;
+	height: 100%;
+	position: absolute;
+	top: 0;
+	left: 0;
+}
+.origin,
+.runtime {
+	position: absolute;
+	color: #fff;
+	background: rgba(27, 51, 39, 0.72);
+	border-radius: 6px;
+	padding: 3px 6px;
+	font-size: 11px;
+}
+.origin {
+	top: 6px;
+	left: 6px;
+}
+.runtime {
+	bottom: 5px;
+	right: 5px;
+	background: rgba(0, 0, 0, 0.48);
+}
+.circle-choice {
+	width: 22px;
+	height: 22px;
+	background: #26362a55;
+	border: 1px solid white;
+	border-radius: 50%;
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.chosen {
+	background: #289d67;
+}
+.album-footer {
+	position: fixed;
+	bottom: 0;
+	left: 0;
+	right: 0;
+	z-index: 20;
+	max-width: 480px;
+	box-sizing: border-box;
+	margin: auto;
+	padding: 12px 18px calc(20px + env(safe-area-inset-bottom));
+	background: white;
+	border-top: 1px solid #ecf0ed;
+}
+.m-plain.remove-button {
+	color: #cf514d;
+}
+.album-gap {
+	height: 160px;
+}
+.album-action {
+	margin-top: 16px;
+}
+.more-media {
+	margin: 10px auto;
+}
+.empty-album {
+	padding: 90px 0 40px;
+	text-align: center;
+}
+.empty-art {
+	width: 205px;
+	height: 126px;
+}
+.empty-album .m-heading {
+	margin: 16px 0 9px;
+}
+.viewer {
+	position: fixed;
+	top: var(--head-height);
+	bottom: 0;
+	left: 0;
+	right: 0;
+	margin: auto;
+	max-width: 480px;
+	z-index: 30;
+	padding: 0 15px;
+	background: #fafaf7;
+	overflow: auto;
+	box-sizing: border-box;
+}
+.movie {
+	width: 100%;
+	height: 43vh;
+	border-radius: 14px;
+	background: #0a1710;
+}
+.detail-bar {
+	padding: 16px 0;
+}
+</style>

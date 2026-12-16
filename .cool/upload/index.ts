@@ -13,10 +13,12 @@ export type UploadTask = {
 	abort(): void;
 };
 
-export type UploadPurpose = "general" | "avatar" | "pet" | "plant" | "health" | "ai" | "feedback";
+export type UploadPurpose = "general" | "avatar" | "pet" | "plant" | "health" | "ai" | "feedback" | "album";
 
 export type UploadOptions = {
 	purpose?: UploadPurpose;
+  slot?: number;
+  video?: boolean;
 	onProgressUpdate?: (result: OnProgressUpdateResult) => void;
 	onTask?: (task: UploadTask) => void;
 };
@@ -31,7 +33,7 @@ export function uploadFile(file: ChooseImageTempFile, options: UploadOptions | n
 	return upload(file.path, options);
 }
 
-/** App 图片统一上传到后端，由登录身份决定归属与存储位置。 */
+/** App 图片与视频统一上传到后端，由登录身份决定归属与存储位置。 */
 export async function upload(filePath: string, options: UploadOptions | null = null): Promise<string> {
 	const { user } = useStore();
 	if (!user.token) throw new Error("请先登录");
@@ -52,7 +54,8 @@ export async function upload(filePath: string, options: UploadOptions | null = n
 			filePath,
 			name: "file",
 			header: { Authorization: token },
-			formData: { purpose: options?.purpose ?? "general" },
+			timeout: 180000,
+      formData: { purpose: options?.purpose ?? "general",slot: String(options?.slot || 0), video:options?.video?"1":"0" },
 			success(res) {
 				if (res.statusCode === 401) {
 					if (user.token === token) user.logout();
@@ -69,7 +72,7 @@ export async function upload(filePath: string, options: UploadOptions | null = n
 					resolve(response.data);
 					return;
 				}
-				fail(response?.message || (res.statusCode === 413 ? "图片过大，无法上传" : "上传失败"));
+				fail(response?.message || (res.statusCode === 413 ? "文件过大，无法上传" : "上传失败"));
 			},
 			fail(err) {
 				if (err.errMsg.includes("abort")) reject(new Error("上传已取消"));

@@ -35,7 +35,8 @@
 									:name="c.kind === 'pet' ? 'paw' : 'leaf'"
 									:color="c.kind === 'pet' ? 'amber' : 'green'"
 									:size="16" /></view
-							><view class="m-sub">{{ c.sub }}</view></view
+							><view class="m-sub">{{ c.sub }}</view>
+                <button class="m-plain m-link" @tap.stop="open('album','kind='+c.kind+'&profileId='+c.id)">查看相册 ›</button></view
 						></view
 					></view
 				></view
@@ -95,7 +96,7 @@ import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import { familyView, type FamilyView } from "@/api/family";
-import { asset, photo, ageText, requireLogin } from "@/composables/maoyu";
+import { asset, photo, ageText, requireLogin, open } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
 const ownerId = ref(0),
 	data = ref<FamilyView | null>(null),

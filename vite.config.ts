@@ -6,6 +6,7 @@ import tailwindcss from "tailwindcss";
 import { join } from "node:path";
 import uni from "@dcloudio/vite-plugin-uni";
 import { preserveNativeSelectors } from "./config/selector-compat.mjs";
+import { weixinAssets } from "./config/weixin-assets";
 import { illustrationBase } from "./utils/illustration-assets";
 
 const resolve = (dir: string) => join(__dirname, dir);
@@ -35,7 +36,8 @@ export default defineConfig(({ mode }) => {
 			cool({
 				proxy
 			}),
-			preserveNativeSelectors()
+			preserveNativeSelectors(),
+			weixinAssets(env.VITE_APP_OSS_ON === "on")
 		],
 
 		server: {

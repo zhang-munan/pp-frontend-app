@@ -1,0 +1,124 @@
+<template>
+	<MPage title="清理空间" back layout="storage-files">
+		<view class="m-sub intro">按文件大小排列。删除前请先保存需要的文件。</view>
+		<view class="m-card" v-for="(item, i) in list" :key="i">
+			<view class="m-row">
+				<image
+					class="pic"
+					:src="item.poster || item.url"
+					mode="aspectFill"
+					@tap="preview(item)"
+				/>
+				<view class="m-grow"
+					><view class="m-name"
+						>{{ item.duration ? "视频" : "照片" }} · {{ units(item.sizeBytes) }}</view
+					><view class="m-sub">{{ item.day || "" }} {{ source(item) }}</view></view
+				>
+				<button class="m-plain remove-button" @tap="clean(item)">清理</button>
+			</view>
+			<video class="player" controls v-if="playing === item.id" :src="item.url" />
+		</view>
+		<view v-if="error" class="m-error" @tap="load(true)">{{ error }} · 重试</view>
+		<view v-else-if="!list.length && !busy" class="m-note">没有可清理的文件</view>
+		<button v-if="more" class="m-plain m-link" @tap="load(false)">加载更多</button>
+	</MPage>
+</template>
+<script setup lang="ts">
+import { ref } from "vue";
+import MPage from "@/components/MPage.uvue";
+import { filesOf, removeMedia, units, type AlbumItem } from "@/api/album";
+import { request } from "@/.cool";
+import { errorMessage } from "@/utils/error";
+const error = ref(""),
+	list = ref<AlbumItem[]>([]),
+	playing = ref(0),
+	more = ref(false),
+	busy = ref(false);
+let kind = "",
+	profileId = 0,
+	page = 1;
+function source(item: AlbumItem) {
+	const labels: Record<string, string> = {
+		upload: "相册上传",
+		checkin: "打卡",
+		growth: "成长记录",
+		care: "养护",
+		water: "浇水",
+		feedback: "反馈",
+		avatar: "头像",
+		ai: "问诊",
+		health: "健康",
+		plant: "植物",
+		pet: "宠物"
+	};
+	return labels[item.source || item.purpose || ""] || "其他上传";
+}
+function preview(item: AlbumItem) {
+	if (item.duration) playing.value = playing.value === item.id ? 0 : item.id;
+	else uni.previewImage({ urls: [item.url] });
+}
+function clean(item: AlbumItem) {
+	uni.showModal({
+		title: "清理 " + units(item.sizeBytes) + " 的文件？",
+		content:
+			(item.recordId ? "此附件也会从原记录移除，保留文字内容。" : "") +
+			"最后一处引用移除后将删除文件，无法恢复。",
+		confirmText: "删除",
+		success: async (r) => {
+			if (!r.confirm) return;
+			try {
+				if (item.linkId) await removeMedia([item.linkId], true);
+				else
+					await request({
+						url: "/app/user/album/clean",
+						method: "POST",
+						data: { id: item.id }
+					});
+				await load(true);
+			} catch (e) {
+				error.value = errorMessage(e);
+			}
+		}
+	});
+}
+async function load(reset: boolean) {
+	if (busy.value) return;
+	if (reset) page = 1;
+	busy.value = true;
+	error.value = "";
+	try {
+		const rows = (await filesOf({ kind, profileId, page })) || [];
+		list.value = reset ? rows : list.value.concat(rows);
+		more.value = rows.length === 36;
+		page++;
+	} catch (e) {
+		error.value = errorMessage(e);
+	} finally {
+		busy.value = false;
+	}
+}
+onLoad((o) => {
+	kind = o?.kind || "other";
+	profileId = Number(o?.profileId);
+	load(true);
+});
+</script>
+<style scoped>
+.m-plain.remove-button {
+	color: #cf514d;
+	min-width: 44px;
+}
+.intro {
+	margin: 0 0 15px;
+}
+.pic {
+	width: 62px;
+	height: 62px;
+	border-radius: 10px;
+}
+.player {
+	width: 100%;
+	height: 225px;
+	margin-top: 10px;
+}
+</style>

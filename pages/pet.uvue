@@ -43,7 +43,7 @@
 					><view v-else-if="currentPet.status" class="pet-alert gone">{{
 						currentPet.status === 1 ? "已离世 · 永远怀念" : "已送养 · 愿 TA 安好"
 					}}</view></view
-				><text class="hero-note">有你在\n就是家 ♡</text></view
+				><MAlbumEntry :id="currentPet.id" place="pet"/><text class="hero-note">有你在\n就是家 ♡</text></view
 			>
 			<view class="health-grid m-card"
 				><button
@@ -100,6 +100,7 @@
 	</MPage>
 </template>
 <script setup lang="ts">
+import MAlbumEntry from "@/components/MAlbumEntry.uvue";
 import { ref, computed, watch } from "vue";
 import MHealthRecordIcon from "@/components/MHealthRecordIcon.uvue";
 import MPage from "@/components/MPage.uvue";

@@ -1,13 +1,45 @@
 <template>
 	<MPage
-		:title="paid ? '开通成功' : cancelled ? '开通会员' : '确认开通'"
+		:title="
+			pack
+				? paid
+					? '扩容成功'
+					: '确认扩容'
+				: paid
+					? '开通成功'
+					: cancelled
+						? '开通会员'
+						: '确认开通'
+		"
 		back
 		layout="mine-design-page"
 		><template v-if="paid"
 			><view class="success"
 				><view class="success-icon"><MIcon name="check" color="white" :size="40" /></view
-				><view class="m-heading">欢迎加入毛与叶 Plus</view></view
-			><view class="m-card m-row"
+				><view class="m-heading">{{
+					pack ? "已增加 " + capacity + " 空间" : "欢迎加入毛与叶 Plus"
+				}}</view></view
+			><view v-if="pack && !space" class="m-note" @tap="finish"
+				>账号空间同步中，点击刷新</view
+			>
+			<view v-else-if="pack" class="m-card">
+				<view class="m-between"
+					><text class="m-name">账号总空间</text
+					><text class="m-green m-heading">{{
+						units(space?.totalBytes || 0)
+					}}</text></view
+				>
+				<view class="m-between line"
+					><text>本次扩容</text><text>{{ capacity }}</text></view
+				>
+				<view class="m-between line"
+					><text>扩容包有效期至</text><text>{{ packExpiry }}</text></view
+				>
+				<view class="m-between line"
+					><text>剩余可用</text><text>{{ units(space?.availableBytes || 0) }}</text></view
+				>
+			</view>
+			<view v-else class="m-card m-row"
 				><MIcon name="crown" color="amber" :size="30" /><view class="m-grow"
 					><view class="m-name">{{ planName }}</view
 					><view class="m-sub">{{
@@ -18,13 +50,17 @@
 								: "会员权益已生效"
 					}}</view></view
 				></view
-			><view class="m-card"
+			><view class="m-card" v-if="space && !pack"><SpaceMeter :space="space" /></view>
+			<view class="m-card" v-if="!pack"
 				><view class="m-heading">已解锁权益</view
 				><view class="unlocked" v-for="item in unlocked" :key="item"
 					><MIcon name="check" :size="16" /><text>{{ item }}</text></view
 				></view
-			><button class="m-button full" @tap="goHome">返回继续记录</button
-			><button class="m-button outline full" @tap="back">查看会员权益</button></template
+			><button class="m-button full" @tap="finishBack">
+				{{ pack ? "返回继续上传" : "返回继续记录" }}</button
+			><button class="m-button outline full" @tap="manage">
+				{{ pack ? "管理空间" : "查看会员权益" }}
+			</button></template
 		><template v-else-if="cancelled && product">
 			<view class="cancel-hero"
 				><image
@@ -35,15 +71,16 @@
 				><view class="m-sub">可以在购买记录中继续支付。</view></view
 			>
 			<view class="m-card"
-				><view class="m-heading">毛与叶 Plus {{ planName }}</view
+				><view class="m-heading">{{ product?.name }}</view
 				><view class="m-between line"
 					><text>应付金额</text><text>¥{{ shortYuan(payAmount) }}</text></view
 				><view class="m-between line"><text>状态</text><text>待支付</text></view></view
 			>
-			<button class="m-button full" @tap="cancelled = false">重新开通</button>
+			<button class="m-button full" @tap="cancelled = false">重新支付</button>
 			<button class="m-button outline full" @tap="goMine">返回我的</button> </template
 		><template v-else-if="product"
-			><view class="m-card plan"
+			><view v-if="error" class="m-error" @tap="load">{{ error }}</view
+			><view v-if="!pack" class="m-card plan"
 				><image
 					class="plan-photo"
 					:src="asset('mine-design/plus-cat.webp')"
@@ -56,10 +93,28 @@
 					><text v-if="firstYear" class="badge">首年优惠</text
 					><view class="m-sub">和毛孩子一起，记录更美好的生活。</view></view
 				></view
-			><view class="m-card"
+			><view class="m-card" v-if="space">
+				<view class="m-name">{{ pack ? product?.name : "账号空间" }}</view>
+				<view class="m-sub" v-if="pack">仅增加账号空间，不含 Plus 会员权益</view>
+				<view class="m-between line"
+					><text>当前总空间</text><text>{{ units(space?.totalBytes || 0) }}</text></view
+				>
+				<view class="m-between line"
+					><text>{{ deferred ? "切换后总空间" : "购买后总空间" }}</text
+					><text class="m-green m-heading">{{ units(afterBytes) }}</text></view
+				>
+				<view class="m-sub" v-if="deferred"
+					>年卡额度保持至 {{ space?.base.until }}，此后月卡生效。</view
+				>
+				<view class="m-between line" v-if="pack"
+					><text>有效期</text><text>支付成功后 {{ product?.durationDays }} 天</text></view
+				>
+			</view>
+			<view class="m-card"
 				><view class="m-heading">费用明细</view
 				><view class="m-between line"
-					><text>原价</text><text>¥{{ shortYuan(listPrice) }}</text></view
+					><text>{{ pack ? capacity + " 扩容包 × 1" : "原价" }}</text
+					><text>¥{{ shortYuan(listPrice) }}</text></view
 				><view v-if="discount > 0" class="m-between line"
 					><text>优惠</text><text class="m-red">- ¥{{ shortYuan(discount) }}</text></view
 				><view class="m-divider" /><view class="m-between"
@@ -71,22 +126,33 @@
 					><view class="checkbox" :class="{ checked: agreed }"
 						><MIcon v-if="agreed" name="check" color="white" :size="12" /></view
 					><text>我已阅读并同意</text
-					><text class="m-green" @tap.stop="openAgreement"
-						>《毛与叶 Plus 服务协议》</text
-					></view
-				><view class="m-sub"
-					>一次性购买，不自动续费；有效期在当前会员到期后顺延。</view
-				></view
+					><text class="m-green" @tap.stop="openAgreement">{{
+						pack ? "《空间扩容服务协议》" : "《毛与叶 Plus 服务协议》"
+					}}</text></view
+				><view class="m-sub">{{
+					pack
+						? "各包独立到期，不自动续费。到期超额后可查看、下载和清理已有内容，暂时无法新增上传。"
+						: "一次性购买，不自动续费。限期会员从当前有效期末顺延。"
+				}}</view></view
 			><view v-if="pending" class="m-banner"
 				><view class="m-grow">支付结果确认中，稍后可在购买记录查看</view
 				><button class="m-plain m-green" @tap="checkAgain">刷新</button></view
-			><image class="pay-art" :src="asset('mine-design/plus-footer.webp')" mode="aspectFit" />
-			<button class="m-button full" :disabled="!agreed || paying" @tap="pay('wechat')">
+			><image
+				v-if="!pack"
+				class="pay-art"
+				:src="asset('mine-design/plus-footer.webp')"
+				mode="aspectFit"
+			/>
+			<button
+				class="m-button full"
+				:disabled="!agreed || paying || pending || !space"
+				@tap="pay('wechat')"
+			>
 				{{ paying ? "支付中…" : `微信支付 ¥${shortYuan(payAmount)}` }}</button
 			><button
 				v-if="isDev"
 				class="m-button soft full"
-				:disabled="!agreed || paying"
+				:disabled="!agreed || paying || pending || !space"
 				@tap="pay('mock')"
 			>
 				模拟支付（仅开发环境）
@@ -97,6 +163,8 @@
 </template>
 <script setup lang="ts">
 import { ref, computed } from "vue";
+import SpaceMeter from "@/components/SpaceMeter.uvue";
+import { summary, units, type Space } from "@/api/album";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import { isDev } from "@/config";
@@ -126,6 +194,23 @@ const productId = ref(0),
 	error = ref("");
 const firstYear = computed(() => !!product.value?.firstYear);
 const payAmount = computed(() => product.value?.payAmount ?? 0);
+const space = ref<Space | null>(null);
+const pack = computed(() => product.value?.planType === 3);
+const capacity = computed(() => units(Number(product.value?.storageMB) * 1000000));
+const deferred = computed(() => space.value?.base.plan === 1 && product.value?.planType === 0);
+const afterBytes = computed(() => {
+	const s = space.value;
+	if (!s || !product.value) return 0;
+	const bonus = deferred.value
+		? s.packs.filter((p) => p.expireTime > (s.base.until || "")).reduce((n, p) => n + p.storageMB, 0)
+		: s.extraMB;
+	return product.value.storageMB * 1000000 + (pack.value ? s.totalBytes : bonus * 1000000);
+});
+const packExpiry = computed(
+	() =>
+		space.value?.packs.find((p) => Number(p.orderId) === Number(orderId.value))?.expireTime ||
+		"请查看购买记录"
+);
 const unlocked = [
 	"无限 AI 问诊与识别",
 	"无限档案数量",
@@ -140,24 +225,58 @@ const listPrice = computed(() =>
 	Math.max(Number(product.value?.sellPrice || 0), Number(product.value?.payAmount || 0))
 );
 const discount = computed(() => listPrice.value - Number(product.value?.payAmount || 0));
+function finishBack() {
+	if (!pack.value) {
+		goHome();
+		return;
+	}
+	if (getCurrentPages().length < 2) {
+		goMine();
+		return;
+	}
+	uni.navigateBack({ delta: Math.min(2, getCurrentPages().length - 1), fail: goMine });
+}
+function manage() {
+	if (pack.value) uni.redirectTo({ url: "/package-user/storage" });
+	else open("membership", "view=benefits");
+}
 function openAgreement() {
+	if (pack.value) {
+		uni.showModal({
+			title: "空间扩容服务协议",
+			content:
+				"本次购买仅增加本账号的照片与视频可用空间。支付成功起 " +
+				product.value?.durationDays +
+				" 天内有效。可叠加购买，各包独立到期，不自动续费。到期或退款后收回相应额度，超额时暂停新增上传，已有内容可查看、下载和清理。可在购买记录中申请退款。",
+			showCancel: false
+		});
+		return;
+	}
 	open("legal-document", "type=plus_agreement");
 }
 async function load() {
 	error.value = "";
 	try {
-		const list = await productList();
+		const [list, s] = await Promise.all([productList(), summary()]);
+		space.value = s;
 		product.value = (list || []).find((p) => p.id === productId.value) || null;
+		if (expectedVersion && product.value && expectedVersion !== product.value.version) {
+			agreed.value = false;
+			error.value = "商品信息有更新，请确认最新价格和容量";
+			expectedVersion = "";
+		}
 		if (!product.value) error.value = "套餐已下架，请返回重新选择";
 	} catch (e) {
 		error.value = errorMessage(e, "套餐加载失败");
 	}
 }
 async function finish() {
+	space.value = null;
 	paid.value = true;
 	pending.value = false;
 	try {
-		status.value = await memberStatus();
+		space.value = await summary();
+		if (!pack.value) status.value = await memberStatus();
 	} catch (e) {
 		status.value = null;
 	}
@@ -172,7 +291,8 @@ async function pay(method: "wechat" | "mock") {
 	// #endif
 	paying.value = true;
 	try {
-		if (!orderId.value) orderId.value = (await createOrder(product.value.id))!.id;
+		if (!orderId.value)
+			orderId.value = (await createOrder(product.value.id, product.value.version))!.id;
 		const order = method === "mock" ? await mockPay(orderId.value) : await wxPay(orderId.value);
 		if (order) await finish();
 		else pending.value = true;
@@ -180,6 +300,11 @@ async function pay(method: "wechat" | "mock") {
 		const message = errorMessage(e, "支付失败，请重试");
 		// 订单超时关闭后需要重新下单
 		if (/超时|重新下单|状态不可支付/.test(message)) orderId.value = 0;
+		if (message.includes("变更")) {
+			agreed.value = false;
+			orderId.value = 0;
+			await load();
+		}
 		if (message.includes("已取消支付")) cancelled.value = true;
 		else uni.showToast({ title: message, icon: "none" });
 	} finally {
@@ -201,7 +326,9 @@ function goMine() {
 function back() {
 	uni.navigateBack();
 }
+let expectedVersion = "";
 onLoad(async (o) => {
+	expectedVersion = o?.version || "";
 	productId.value = Number(o?.productId || 0);
 	await load();
 });

@@ -45,7 +45,12 @@ async function main() {
 
   // 3. 上传
   const ci = (await import('miniprogram-ci')).default;
+  const wxConfig = JSON.parse(readFileSync(path.join(DIST, 'project.config.json'), 'utf8'));
+  const ignores = (wxConfig.packOptions?.ignore || [])
+    .filter(item => item.type === 'file' && item.value.startsWith('static/maoyu/'))
+    .map(item => item.value);
   const project = new ci.Project({
+    ignores,
     appid: APPID,
     type: 'miniProgram',
     privateKeyPath: KEY_FILE,

@@ -37,7 +37,7 @@
 						<text>照片对比</text><MIcon name="chevron" :size="14" /></button></view
 			></view>
 			<view
-				v-for="(r, i) in growth.records"
+				v-for="(r, i) in records"
 				:key="r.id"
 				class="m-row item"
 				@longpress="remove(r)"
@@ -51,7 +51,10 @@
 						><view class="m-name">{{ titleOf(r, i) }}</view
 						><view v-if="r.height" class="m-green height"
 							>植株高度 {{ r.height }} cm</view
-						><view v-if="r.remark" class="m-sub">{{ r.remark }}</view></view
+						><view v-if="r.remark" class="m-sub">{{ r.remark }}</view>
+          <video v-for="src in videos(r)" :key="src" class="care-video" :src="src" controls preload="none" />
+          <image v-for="src in extraPhotos(r)" :key="src" class="record-photo" :src="src" mode="aspectFill" @tap.stop="preview(src)"/>
+          </view
 					><image
 						v-if="r.photo"
 						class="record-photo"
@@ -76,6 +79,7 @@
 </template>
 <script setup lang="ts">
 import { ref, computed } from "vue";
+import { isVideo } from "@/api/album";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import {
@@ -101,6 +105,11 @@ const { visiblePlants, refresh } = useMaoyu(),
 	error = ref(""),
 	readonly = ref(false),
 	coverFailed = ref(false);
+const originalId = ref(0);
+const records = computed(() => [...(growth.value?.records || [])].sort((a,b) =>
+	Number(b.id === originalId.value) - Number(a.id === originalId.value)));
+const videos = (r: PlantCare) => (r.media || []).filter(isVideo);
+const extraPhotos = (r: PlantCare) => (r.media || []).filter(src=> !isVideo(src) && src !== r.photo);
 const plant = computed(() => visiblePlants.value.find((p) => p.id === plantId.value));
 const growthCover = computed(() => {
 	const p = growth.value?.plant;
@@ -159,6 +168,7 @@ function remove(r: PlantCare) {
 }
 onLoad((opts) => {
 	plantId.value = Number(opts?.plantId || opts?.id || 0);
+	originalId.value = Number(opts?.recordId || 0);
 	readonly.value = opts?.readonly === "1";
 });
 onShow(async () => {
@@ -167,6 +177,7 @@ onShow(async () => {
 });
 </script>
 <style scoped>
+.care-video { width: 100%; height: 160px; border-radius: 12px; margin-top: 10px; }
 .hero {
 	display: flex;
 	flex-direction: row;

@@ -28,8 +28,8 @@
 			<view class="profile-stats">
 				<view class="profile-stat"
 					><view class="m-sub">陪伴</view
-					><text class="stat">{{ guest || !info ? "—" : info.companionDays }}</text
-					><text v-if="!guest && info" class="m-sub unit"> 天</text></view
+					><view class="days-line"><text class="stat">{{ guest || !info ? "—" : info.companionDays }}</text
+					><text v-if="!guest && info" class="m-sub unit">天</text></view></view
 				>
 				<view class="profile-stat"
 					><view class="m-sub">小伙伴</view
@@ -185,8 +185,8 @@ onShow(async () => {
 	color: #2f9f72;
 	line-height: 1.35;
 }
+.days-line{display:flex;flex-direction:row;align-items:baseline;justify-content:center;gap:3px;white-space:nowrap;flex-wrap:nowrap}
 .unit {
-	display: inline;
 	font-size: 10px;
 }
 .plus-card {

@@ -5,7 +5,9 @@
 			<view class="member-card">
 				<view class="member-title">毛与叶 <text class="plus">Plus</text></view>
 				<view class="plan-name">{{
-					status?.isLifetime ? "终身会员" : recentOrders[0]?.productName || "Plus 会员"
+					status?.isLifetime
+						? "终身会员"
+						: PLAN_NAMES[status?.storage?.plan ?? -1] || "Plus 会员"
 				}}</view>
 				<view class="m-sub">{{
 					status?.isLifetime
@@ -48,6 +50,13 @@
 					></view
 				>
 			</view>
+			<view class="m-card usage-card"
+				><button v-if="!space" class="m-plain m-link" @tap="open('storage')">
+					查看账号空间 ›</button
+				><SpaceMeter :space="space" /><view class="m-sub" v-if="space"
+					>会员含 {{ units((space?.base.mb || 0) * 1000000) }} · 宠物和植物共用</view
+				></view
+			>
 			<view class="m-heading member-section">购买记录</view>
 			<view class="m-card">
 				<view v-if="!recentOrders.length" class="m-sub">暂无购买记录</view>
@@ -72,19 +81,34 @@
 			<view class="plus-hero">
 				<image
 					class="plus-mark"
-					:src="asset('mine-design/plus-mark.webp')"
+					src="/static/maoyu/mine-design/plus-clear.png"
 					mode="aspectFit"
 				/>
 				<view class="m-heading">让爱更科学 陪伴更长久</view>
-				<view class="m-sub">解锁更多专业功能，守护毛孩子的健康生活</view>
+				<view class="m-sub">记录毛孩子和绿植的每一天</view>
 			</view>
-			<view class="m-card benefit" v-for="item in benefits" :key="item.title">
-				<view class="benefit-icon"><MIcon :name="item.icon" :size="21" /></view>
-				<view class="m-grow"
-					><view class="benefit-title">{{ item.title }}</view
-					><view class="m-sub">{{ item.desc }}</view></view
-				>
-			</view>
+			<template v-for="(item, i) in benefits" :key="item.title">
+				<view v-if="i === 2" class="m-card benefit storage-benefit">
+					<view class="benefit-icon"><view class="space-cloud">☁</view></view>
+					<view class="m-grow"
+						><view class="benefit-title"
+							>照片与视频空间 <text class="m-green">{{ included }}</text></view
+						>
+						<view class="m-sub"
+							>宠物和植物共用，免费版含
+							{{ units((products[0]?.freeMB || freeMB) * 1000000) }}</view
+						></view
+					>
+					<button class="m-plain buy-space" @tap="expand">单独扩容 ›</button>
+				</view>
+				<view class="m-card benefit">
+					<view class="benefit-icon"><MIcon :name="item.icon" :size="21" /></view>
+					<view class="m-grow"
+						><view class="benefit-title">{{ item.title }}</view
+						><view class="m-sub">{{ item.desc }}</view></view
+					>
+				</view>
+			</template>
 			<template v-if="!status?.isLifetime && products.length && screen !== 'benefits'">
 				<view class="prices">
 					<button
@@ -102,6 +126,9 @@
 						<text v-if="p.payAmount < p.sellPrice" class="strike"
 							>¥{{ shortYuan(p.sellPrice) }}</text
 						><text v-else-if="p.tagContent" class="tag">{{ p.tagContent }}</text>
+						<text class="plan-capacity"
+							>含 {{ units(p.storageMB * 1000000) }} 空间</text
+						>
 						<view v-if="selectedId === p.id" class="plan-check"
 							><MIcon name="check" color="white" :size="9"
 						/></view>
@@ -133,6 +160,8 @@
 </template>
 <script setup lang="ts">
 import { ref, computed } from "vue";
+import SpaceMeter from "@/components/SpaceMeter.uvue";
+import { summary, units, type Space } from "@/api/album";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
 import {
@@ -154,6 +183,11 @@ const status = ref<MemberStatus | null>(null),
 	agreed = ref(false),
 	error = ref("");
 const screen = ref("");
+const space = ref<Space | null>(null),
+	freeMB = ref(0);
+function expand() {
+	if (requireLogin()) open("expansion");
+}
 const recentOrders = ref<OrderInfo[]>([]);
 const showCenter = computed(() => !!status.value?.isPlus && !screen.value);
 const benefits = [
@@ -164,13 +198,21 @@ const benefits = [
 	{ icon: "crown", title: "专属皮肤与徽章", desc: "完整版年度报告，记录与爱宠的独特旅程" }
 ];
 const selected = computed(() => products.value.find((p) => p.id === selectedId.value));
+const included = computed(() => {
+	const current = space.value?.base.mb || status.value?.storage?.mb;
+	const mb =
+		screen.value === "benefits" || status.value?.isLifetime
+			? current
+			: selected.value?.storageMB || current;
+	return mb ? units(mb * 1000000) : "—";
+});
 function openAgreement() {
 	open("legal-document", "type=plus_agreement");
 }
 function buy() {
 	if (!selected.value || !agreed.value) return;
 	if (!requireLogin()) return;
-	open("member-pay", `productId=${selected.value.id}`);
+	open("member-pay", `productId=${selected.value.id}&version=${selected.value.version}`);
 }
 async function load() {
 	error.value = "";
@@ -180,11 +222,14 @@ async function load() {
 			guest.value ? Promise.resolve(null) : memberStatus()
 		]);
 		const terms = new Set<string>();
+		freeMB.value = list?.[0]?.freeMB || 0;
 		products.value = [...(list || [])]
+			.filter((p) => p.planType !== 3)
 			.sort((a, b) => a.planType - b.planType)
 			.filter((product) => {
 				const key = [
 					product.planType,
+					product.storageMB,
 					product.durationDays,
 					product.sellPrice,
 					product.payAmount,
@@ -195,6 +240,7 @@ async function load() {
 				return true;
 			});
 		status.value = s;
+		space.value = s?.isPlus ? await summary().catch(() => null) : null;
 		if (showCenter.value) {
 			const orders = await orderList(1, 10).catch(() => null);
 			recentOrders.value = (orders?.list || [])
@@ -218,6 +264,33 @@ onShow(async () => {
 });
 </script>
 <style scoped>
+.usage-card {
+	margin-top: 12px;
+}
+.usage-card .m-sub {
+	margin-top: 10px;
+}
+.m-card.storage-benefit {
+	min-height: 68px;
+	gap: 8px;
+}
+.storage-benefit .buy-space {
+	padding: 7px 9px;
+	font-size: 12px;
+	border-radius: 18px;
+	color: #1c935f;
+	background: #e7f7ee;
+	flex-shrink: 0;
+}
+.plan-capacity {
+	font-size: 11px;
+	color: #1a9563;
+	font-weight: 600;
+}
+.space-cloud {
+	font-size: 23px;
+	color: #2fa572;
+}
 .plus-hero {
 	display: flex;
 	flex-direction: column;

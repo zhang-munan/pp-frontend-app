@@ -282,24 +282,12 @@
 						</view>
 					</picker>
 				</view>
-				<view class="daily-label daily-section">打卡照片 <text class="daily-optional">（可选）</text></view>
-				<view class="daily-photos">
-					<button
-						v-if="photos.length < 9"
-						class="m-plain daily-add-photo"
-						:disabled="dailyLocked"
-						@tap="choosePhotos"
-					>
-						<MIcon name="camera" color="muted" :size="24" /><text>添加照片</text>
-					</button>
-					<view v-for="(p, i) in photos" :key="p.src" class="daily-photo">
-						<image class="daily-photo-thumb" :src="p.src" mode="aspectFill" @tap="preview(i)" />
-						<button v-if="!done" class="m-plain photo-remove" :disabled="dailyLocked" :aria-label="'移除第 ' + (i + 1) + ' 张照片'" @tap="photos.splice(i, 1)">
-							<view class="photo-remove-mark"><MIcon name="close" color="white" :size="12" /></view>
-						</button>
-					</view>
+				<view class="daily-section">
+					<MediaPicker v-model="photos" optional :disabled="dailyLocked" :locked="!!done"
+						:hint="'打卡后同步到' + (pet?.name || '毛孩子') + '的相册'" />
+					<SpaceMeter :space="space" />
 				</view>
-				<view class="daily-label daily-section">备注 <text class="daily-optional">（可选）</text></view>
+        <view class="daily-label daily-section">备注 <text class="daily-optional">（可选）</text></view>
 				<view class="daily-remark-box">
 					<textarea
 						class="daily-remark"
@@ -410,6 +398,9 @@
 	</MPage>
 </template>
 <script setup lang="ts">
+import MediaPicker from "@/components/MediaPicker.uvue";
+import SpaceMeter from "@/components/SpaceMeter.uvue";
+import { type Media, type Space, summary, uploadMedia, cancelMedia, isVideo } from "@/api/album";
 import { ref, computed, watch } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MDewormPet from "@/components/MDewormPet.uvue";
@@ -468,7 +459,8 @@ const { visiblePets, refresh } = useMaoyu(),
 	customMedicationFrequency = ref(false),
 	visitProjectName = ref(""),
 	cycle = ref(365),
-	photos = ref<{ src: string; remote: string }[]>([]),
+	photos = ref<Media[]>([]),
+	space = ref<Space | null>(null),
 	done = ref(0),
 	undoing = ref(false),
 	dailyRemarkLimit = ref(100),
@@ -671,7 +663,15 @@ function choosePhotos() {
 function preview(i: number) {
 	uni.previewImage({ urls: photos.value.map((p) => p.src), current: i });
 }
+async function refreshSpace() {
+	if (type.value === 5 && petId.value > 0) space.value = await summary().catch(() => null);
+}
+onShow(refreshSpace);
+onUnload(() => {
+	if (type.value === 5) cancelMedia(photos.value);
+});
 async function uploadPhotos() {
+  if(type.value===5)return uploadMedia(photos.value);
 	for (const p of photos.value) {
 		if (!p.remote) p.remote = await upload(p.src, { purpose: "health" });
 	}
@@ -767,6 +767,7 @@ async function save() {
 			});
 			if (!r?.id) throw new Error("未收到打卡结果");
 			done.value = r.id;
+			refreshSpace();
 			uni.removeStorageSync(key());
 			return;
 		} else await addHealthRecord(data);
@@ -785,6 +786,8 @@ async function undoCheckin() {
 	try {
 		await removeHealthRecord(done.value);
 		done.value = 0;
+    photos.value = photos.value.filter(p => p.slot).map(p => ({ ...p, slot: undefined, remote: "" }));
+		refreshSpace();
 		uni.setStorageSync(key(), form.value);
 		uni.showToast({ title: "已撤销", icon: "none" });
 	} catch (e) {
@@ -842,7 +845,7 @@ function fill(r: PetHealth) {
 	if (r.type === 1) restoreDewormBrand();
 	custom.value = r.type === 0 && !presets.value.vaccine.some((v) => v.name === r.itemName);
 	if (r.type === 5) restoreDailyFields();
-	photos.value = (r.photos || []).map((src) => ({ src, remote: src }));
+	photos.value = (r.media || r.photos || []).map((src) => ({ src, remote: src, video:isVideo(src) }));
 }
 function defaults() {
 	const draft = uni.getStorageSync(key());

@@ -1,0 +1,212 @@
+<template>
+	<MPage title="管理空间" back layout="storage-view">
+		<view v-if="error" class="m-error" @tap="load">{{ error }} · 重试</view>
+		<template v-if="space">
+			<view class="m-card over" v-if="account.usedBytes > account.totalBytes"
+				><view class="m-name"
+					>已超出 {{ units(account.usedBytes - account.totalBytes) }}</view
+				>暂停新增上传，仍可查看、下载和清理原文件，继续文字打卡。</view
+			>
+			<view class="m-card">
+				<view class="m-between"
+					><view class="m-heading">账号空间</view
+					><text class="m-green"
+						>已用
+						{{ Math.floor((100 * account.usedBytes) / account.totalBytes) }}%</text
+					></view
+				>
+				<view class="m-sub plan-info"
+					>{{ PLAN_NAMES[account.base.plan] || "免费版" }}
+					{{ units(account.base.mb * 1e6) }}
+					{{ account.extraMB ? "＋ 扩容包 " + units(account.extraMB * 1e6) : "" }}</view
+				>
+				<view
+					><text class="used">{{ units(account.usedBytes) }}</text> /
+					{{ units(account.totalBytes) }}</view
+				>
+				<view class="bar"
+					><view
+						v-for="part in stats"
+						:key="part.label"
+						:style="{ backgroundColor: part.color, width: part.width }"
+				/></view>
+				<view class="m-between tags"
+					><view class="m-row" v-for="part in stats" :key="part.label"
+						><view class="dot" :style="{ backgroundColor: part.color }" />{{
+							part.label
+						}}
+						{{ units(part.bytes) }}</view
+					></view
+				>
+				<view class="m-sub" v-if="account.base.until"
+					>当前会员额度有效至 {{ account.base.until }}</view
+				>
+				<view class="m-between"
+					><text>剩余 {{ units(account.availableBytes) }}</text
+					><button class="m-button small" @tap="open('expansion')">单独扩容</button></view
+				>
+				<view v-if="account.reservedBytes" class="m-sub"
+					>上传预留 {{ units(account.reservedBytes) }}</view
+				>
+			</view>
+			<view class="m-between section"
+				><text class="m-heading">有效扩容包</text
+				><button class="m-plain m-link" @tap="open('orders')">购买记录 ›</button></view
+			>
+			<view v-for="p in account.packs" :key="p.orderId" class="m-card">
+				<view class="m-between"
+					><text class="m-name">{{ units(p.storageMB * 1000000) }} 空间扩容包</text
+					><text>¥{{ shortYuan(p.payAmount) }}</text></view
+				>
+				<view class="m-sub plan-info">{{ p.expireTime }} 到期 · 不自动续费</view>
+			</view>
+			<view v-if="!account.packs.length" class="m-sub">当前没有生效中的扩容包</view>
+			<view class="m-between section"
+				><text class="m-heading">空间用量</text
+				><text class="m-sub">按占用大小排序</text></view
+			>
+			<view class="m-card">
+				<view
+					v-for="(row, i) in account.rows"
+					:key="i"
+					class="m-between usage-row"
+					@tap="details(row)"
+				>
+					<view
+						><view class="m-name">{{ row.name }}</view
+						><view class="m-sub"
+							>{{
+								row.kind === "pet"
+									? "宠物"
+									: row.kind === "plant"
+										? "植物"
+										: "头像、问诊、反馈等"
+							}}
+							· {{ row.fileCount }} 项</view
+						></view
+					>
+					<view class="m-row"
+						>{{ units(row.bytes) }} <MIcon name="chevron" color="muted" :size="14"
+					/></view>
+				</view>
+				<view v-if="!account.rows.length" class="m-note">还没有上传文件</view>
+			</view>
+			<view class="m-sub help"
+				>同一文件用于相册和打卡只计一次。仅从相册移除时，原记录仍会占用空间。</view
+			>
+			<button
+				v-if="account.base.plan === -1"
+				class="m-plain m-between upsell full"
+				@tap="open('membership')"
+			>
+				毛与叶 Plus <text>查看权益 ›</text>
+			</button>
+		</template>
+	</MPage>
+</template>
+<script setup lang="ts">
+import { ref, computed } from "vue";
+import MPage from "@/components/MPage.uvue";
+import MIcon from "@/components/MIcon.uvue";
+import { summary, units, type Space } from "@/api/album";
+import { open } from "@/composables/maoyu";
+import { PLAN_NAMES } from "@/api/order";
+import { shortYuan } from "@/utils/money";
+import { errorMessage } from "@/utils/error";
+const space = ref<Space | null>(null),
+	error = ref("");
+const account = computed(() => space.value!);
+const stats = computed(() => {
+	const s = space.value;
+	if (!s) return [];
+	let photos = 0,
+		videos = 0,
+		other = 0;
+	for (const row of s.rows) {
+		if (!row.kind) other += Number(row.bytes);
+		else {
+			videos += Number(row.videoBytes);
+			photos += Number(row.bytes) - Number(row.videoBytes);
+		}
+	}
+	return ["照片", "视频", "其他"].map((label, i) => {
+		const bytes = [photos, videos, other][i];
+		return {
+			label,
+			bytes,
+			color: ["#48b182", "#f2b454", "#91afcf"][i],
+			width: (100 * bytes) / Math.max(s.totalBytes, s.usedBytes, 1) + "%"
+		};
+	});
+});
+function details(row: any) {
+	open("storage-files", "kind=" + (row.kind || "other") + "&profileId=" + (row.profileId || 0));
+}
+async function load() {
+	error.value = "";
+	try {
+		space.value = await summary();
+	} catch (e) {
+		error.value = errorMessage(e);
+	}
+}
+onShow(load);
+</script>
+<style scoped>
+.m-card.over {
+	background: #fff4df;
+	color: #955814;
+	line-height: 1.8;
+	font-size: 13px;
+}
+.plan-info {
+	margin: 6px 0 12px;
+}
+.used {
+	font-size: 23px;
+	font-weight: 700;
+}
+.bar {
+	height: 7px;
+	display: flex;
+	flex-direction: row;
+	overflow: hidden;
+	border-radius: 5px;
+	background: #edf2ee;
+	margin-top: 10px;
+}
+.tags {
+	margin: 12px 0 17px;
+	color: #6d7b74;
+	font-size: 11px;
+	flex-wrap: wrap;
+}
+.tags .m-row {
+	gap: 4px;
+}
+.dot {
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+}
+.section {
+	margin: 23px 0 12px;
+}
+.usage-row {
+	padding: 12px 0;
+	border-bottom: 1px solid #edf0ed;
+}
+.usage-row:last-child {
+	border: 0;
+}
+.help {
+	line-height: 1.7;
+	margin: 10px 0 22px;
+}
+.upsell {
+	background: #fff5dc;
+	color: #815914;
+	padding: 20px;
+	border-radius: 15px;
+}
+</style>

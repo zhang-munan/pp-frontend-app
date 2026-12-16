@@ -1,0 +1,141 @@
+<template>
+	<view>
+		<view class="m-between"
+			><text class="m-name"
+				>照片或视频 <text class="m-sub" v-if="optional">（可选）</text></text
+			><text class="m-sub">{{ modelValue.length }} / 9</text></view
+		>
+		<view class="media-row">
+			<button
+				class="m-plain media-tile media-add"
+				@tap="add"
+				:disabled="disabled"
+				v-if="modelValue.length < 9 && !locked"
+			>
+				<MIcon name="camera" :size="24" />添加
+			</button>
+			<view class="media-tile" v-for="(file, i) in modelValue" :key="i">
+				<image
+					v-if="!file.video || file.poster"
+					class="media-photo"
+					mode="aspectFill"
+					:src="file.poster || file.src"
+					@tap="preview(Number(i))"
+				/>
+				<view v-else class="media-photo clip" @tap="preview(Number(i))">▶</view>
+				<text v-if="file.video" class="seconds" @tap="preview(Number(i))"
+					>▶ {{ file.duration ? lengthText(file.duration) : "视频" }}</text
+				>
+				<button
+					v-if="!locked"
+					class="m-plain remove-media"
+					:disabled="disabled"
+					@tap.stop="remove(Number(i))"
+					aria-label="移除附件"
+				>
+					<MIcon name="close" color="white" :size="14" />
+				</button>
+			</view>
+		</view>
+		<view class="m-sub" v-if="hint">{{ hint }}</view>
+		<video v-if="playing" :src="playing" class="playing" controls autoplay />
+		<button v-if="playing" class="m-plain m-link" @tap="playing = ''">关闭视频</button>
+	</view>
+</template>
+<script setup lang="ts">
+import { ref } from "vue";
+import { chooseMedia, cancelMedia, lengthText, type Media } from "@/api/album";
+import MIcon from "./MIcon.uvue";
+const props = defineProps<{
+	modelValue: Media[];
+	disabled?: boolean;
+	locked?: boolean;
+	optional?: boolean;
+	hint?: string;
+}>();
+const emit = defineEmits(["update:modelValue"]);
+const playing = ref("");
+function add() {
+	chooseMedia(9 - props.modelValue.length, (items) =>
+		emit("update:modelValue", [...props.modelValue, ...items].slice(0, 9))
+	);
+}
+function remove(i: number) {
+	const items = props.modelValue.slice();
+	cancelMedia(items.splice(i, 1));
+	playing.value = "";
+	emit("update:modelValue", items);
+}
+function preview(i: number) {
+	const file = props.modelValue[i];
+	if (file.video) playing.value = file.src;
+	else
+		uni.previewImage({
+			urls: props.modelValue.filter((f) => !f.video).map((f) => f.src),
+			current: file.src
+		});
+}
+</script>
+<style scoped>
+.media-row {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 10px 0;
+}
+.media-tile {
+	width: 76px;
+	height: 76px;
+	border-radius: 10px;
+	overflow: hidden;
+	position: relative;
+	background: #eef5ef;
+}
+.media-row .media-add {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	border: 1px dashed #98b8a3;
+	color: #698473;
+	font-size: 12px;
+	background: #f7fbf8;
+}
+.media-photo {
+	width: 100%;
+	height: 100%;
+}
+.clip {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #30473b;
+	color: white;
+}
+.seconds {
+	position: absolute;
+	bottom: 0;
+	right: 0;
+	left: 0;
+	font-size: 11px;
+	text-align: right;
+	color: #fff;
+	padding: 2px 5px;
+	background: rgba(0, 0, 0, 0.42);
+}
+.media-tile .remove-media {
+	position: absolute;
+	top: 3px;
+	right: 3px;
+	background: rgba(0, 0, 0, 0.6);
+	height: 22px;
+	width: 22px;
+	border-radius: 50%;
+}
+.playing {
+	width: 100%;
+	height: 225px;
+}
+</style>

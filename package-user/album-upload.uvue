@@ -1,0 +1,111 @@
+<template>
+	<MPage title="上传到相册" back layout="album-upload-page">
+		<view class="m-card">
+			<view class="m-heading album-target">{{ name }}的相册</view>
+			<MediaPicker
+				v-model="files"
+				:disabled="busy"
+				hint="每次最多 9 项，单张照片不超过 20 MB，单段视频不超过 60 秒、100 MB。"
+			/>
+			<picker
+				mode="date"
+				:value="day"
+				:end="dateKey()"
+				@change="day = $event.detail.value || day"
+				><view class="m-between album-date"
+					><text>记录日期</text><text>{{ day }}　›</text></view
+				></picker
+			>
+		</view>
+		<view class="m-card" v-if="space"
+			><SpaceMeter :space="space" /><view class="m-between m-sub album-date estimates"
+				><text>预计新增 {{ units(bytes) }}</text
+				><text>{{
+					bytes > available
+						? "还差 " + units(bytes - available)
+						: "上传后剩余 " + units(available - bytes)
+				}}</text></view
+			></view
+		>
+		<view class="m-error" v-if="message">{{ message }}</view>
+		<button class="m-button full" :disabled="busy || !files.length" @tap="save">
+			{{ busy ? "上传中…" : "确认上传 " + files.length + " 项" }}
+		</button>
+	</MPage>
+</template>
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import {
+	type Media,
+	type Space,
+	uploadMedia,
+	cancelMedia,
+	addMedia,
+	summary,
+	units
+} from "@/api/album";
+import MediaPicker from "@/components/MediaPicker.uvue";
+import SpaceMeter from "@/components/SpaceMeter.uvue";
+import MPage from "@/components/MPage.uvue";
+import { dateKey } from "@/composables/maoyu";
+import { errorMessage } from "@/utils/error";
+const day = ref(dateKey()),
+	files = ref<Media[]>([]),
+	space = ref<Space | null>(null),
+	message = ref(""),
+	name = ref(""),
+	busy = ref(false);
+const available = computed(() => space.value?.availableBytes || 0);
+const bytes = computed(() => files.value.reduce((n, p) => n + (p.remote ? 0 : p.size || 0), 0));
+let profileId = 0,
+	kind = "",
+	done = false;
+onLoad((o) => {
+	profileId = Number(o?.profileId);
+	kind = o?.kind || "";
+	try {
+		name.value = decodeURIComponent(o?.name || "") || "";
+	} catch {
+		name.value = o?.name || "";
+	}
+});
+async function refresh() {
+	space.value = await summary().catch(() => null);
+}
+onShow(refresh);
+onUnload(() => {
+	if (!done) cancelMedia(files.value);
+});
+async function save() {
+	if (!files.value.length || busy.value) return;
+	busy.value = true;
+	message.value = "";
+	try {
+		const media = await uploadMedia(files.value);
+		await addMedia({ kind, profileId, day: day.value, media });
+		done = true;
+		uni.navigateBack();
+	} catch (e) {
+		message.value = errorMessage(e);
+		await refresh();
+	} finally {
+		busy.value = false;
+	}
+}
+</script>
+<style scoped>
+.estimates {
+	display: flex;
+	flex-direction: row;
+	justify-content: space-between;
+	flex-wrap: wrap;
+}
+.album-target {
+	margin-bottom: 18px;
+}
+.album-date {
+	margin-top: 16px;
+	padding-top: 16px;
+	border-top: 1px solid #edf0ec;
+}
+</style>

@@ -1,0 +1,215 @@
+<template>
+	<MPage title="空间扩容" back layout="pack-page">
+		<view v-if="error" class="m-error" @tap="load">{{ error }} · 点击重试</view>
+		<template v-if="space">
+			<view class="m-card account">
+				<view class="m-between"
+					><view class="m-name"
+						>账号空间 · {{ PLAN_NAMES[account.base.plan] || "免费版" }}</view
+					><button class="m-plain m-link" @tap="open('storage')">管理空间 ›</button></view
+				>
+				<view class="m-between volume"
+					><view
+						><text class="used">{{ units(account.usedBytes) }}</text> /
+						{{ units(account.totalBytes) }}</view
+					><text class="m-sub">剩余 {{ units(account.availableBytes) }}</text></view
+				>
+				<view class="track"><view class="value" :style="{ width: percent + '%' }" /></view>
+				<view class="m-sub">本账号的所有照片和视频共用空间</view>
+			</view>
+			<view class="m-between pack-header"
+				><text class="m-heading">选择扩容包</text
+				><text class="m-sub">无需开通 Plus</text></view
+			>
+			<view class="packs">
+				<button
+					v-for="p in packs"
+					:key="p.id"
+					class="m-plain pack"
+					:class="{ active: selected?.id === p.id }"
+					@tap="selected = p"
+				>
+					<view class="m-between package-size"
+						><text class="capacity">+ {{ units(p.storageMB * 1000000) }}</text
+						><view v-if="selected?.id === p.id" class="pack-check"
+							><MIcon name="check" color="white" :size="13" /></view
+					></view>
+					<view class="package-price"
+						><text class="cost">¥{{ shortYuan(p.payAmount) }}</text
+						><text class="m-sub"> / {{ p.durationDays }} 天</text></view
+					>
+				</button>
+			</view>
+			<view v-if="!selected" class="m-note">暂无可购买的扩容包</view>
+			<template v-else>
+				<view class="m-card m-between"
+					><text class="m-name">购买后总空间</text
+					><view class="after-purchase"
+						><text>{{ units(account.totalBytes) }} →</text
+						><text class="m-green m-heading">{{
+							units(account.totalBytes + choice.storageMB * 1000000)
+						}}</text></view
+					></view
+				>
+				<view class="m-card"
+					><view class="m-name">扩容说明</view>
+					<view class="rule"
+						><MIcon name="clock" :size="16" />支付后生效，有效期
+						{{ choice.durationDays }} 天，不自动续费。</view
+					>
+					<view class="rule"
+						><MIcon
+							name="plus"
+							:size="16"
+						/>重复购买会增加容量，每个扩容包独立到期。</view
+					>
+					<view class="rule"
+						><MIcon name="file" :size="16" /><text class="m-grow"
+							>到期超额后，已有内容仍可查看、下载和清理。空间足够后可继续上传。</text
+						></view
+					>
+				</view>
+				<view
+					v-if="account.usedBytes >= account.totalBytes + choice.storageMB * 1000000"
+					class="m-amber"
+					>该扩容包仍不足以恢复上传，请选更大容量或先清理。</view
+				>
+				<button class="m-button full next" @tap="buy">
+					下一步　¥{{ shortYuan(choice.payAmount) }}
+				</button>
+				<view class="m-note">仅购买空间，不改变会员状态</view>
+			</template>
+		</template>
+	</MPage>
+</template>
+<script setup lang="ts">
+import { ref, computed } from "vue";
+import { summary, units, type Space } from "@/api/album";
+import { productList, type ProductInfo, PLAN_NAMES } from "@/api/order";
+import { shortYuan } from "@/utils/money";
+import { open } from "@/composables/maoyu";
+import { errorMessage } from "@/utils/error";
+import MPage from "@/components/MPage.uvue";
+import MIcon from "@/components/MIcon.uvue";
+const space = ref<Space | null>(null),
+	packs = ref<ProductInfo[]>([]),
+	selected = ref<ProductInfo | null>(null),
+	error = ref("");
+const account = computed(() => space.value!);
+const choice = computed(() => selected.value!);
+const percent = computed(() =>
+	space.value ? Math.min(100, (100 * space.value.usedBytes) / space.value.totalBytes) : 0
+);
+async function load() {
+	error.value = "";
+	try {
+		const [s, list] = await Promise.all([summary(), productList()]);
+		space.value = s;
+		const seen = new Set<string>();
+		packs.value = (list || []).filter((p) => {
+			if (p.planType !== 3 || seen.has(p.version)) return false;
+			seen.add(p.version);
+			return true;
+		});
+		selected.value =
+			packs.value.find((p) => p.id === selected.value?.id) || packs.value[0] || null;
+	} catch (e) {
+		error.value = errorMessage(e);
+	}
+}
+function buy() {
+	if (selected.value)
+		open("member-pay", "productId=" + selected.value.id + "&version=" + selected.value.version);
+}
+onShow(load);
+</script>
+<style scoped>
+.m-card.account {
+	padding: 19px;
+	background: linear-gradient(120deg, #e4f6eb, #f1f8ee);
+	color: #235742;
+}
+.volume {
+	margin: 14px 0 8px;
+}
+.used,
+.cost {
+	font-size: 23px;
+	font-weight: 700;
+}
+.track {
+	height: 6px;
+	border-radius: 5px;
+	background: #ddece2;
+	overflow: hidden;
+	margin-bottom: 12px;
+}
+.value {
+	height: 100%;
+	background: #3bab79;
+}
+.pack-header {
+	margin: 24px 0 12px;
+}
+.packs {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 10px;
+	margin-bottom: 12px;
+}
+.packs .pack {
+	display: flex;
+	align-items: flex-start;
+	flex-direction: column;
+	gap: 12px;
+	padding: 16px;
+	border-radius: 14px;
+	background: white;
+	border: 1px solid #dce3dd;
+}
+.packs .pack.active {
+	border-color: #26ac6f;
+	background: #effaf2;
+}
+.capacity {
+	font-size: 19px;
+	font-weight: 650;
+	color: #193f32;
+}
+.package-size {
+	width: 100%;
+}
+.package-price,
+.after-purchase {
+	display: flex;
+	flex-direction: row;
+	align-items: baseline;
+	gap: 5px;
+	flex-wrap: wrap;
+}
+.after-purchase {
+	justify-content: flex-end;
+}
+.pack-check {
+	display: flex;
+	width: 18px;
+	height: 18px;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: #2da16b;
+}
+.rule {
+	display: flex;
+	flex-direction: row;
+	gap: 10px;
+	align-items: flex-start;
+	font-size: 13px;
+	color: #526658;
+	line-height: 1.6;
+	margin-top: 14px;
+}
+.next {
+	margin-top: 24px;
+}
+</style>

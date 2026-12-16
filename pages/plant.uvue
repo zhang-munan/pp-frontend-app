@@ -116,13 +116,13 @@
 			<view v-if="error" class="m-error" @tap="refresh">{{ error }} · 点击重试</view>
 			<view v-for="p in visiblePlants" :key="p.id" class="plant-card m-card">
 				<button class="plant-view m-plain" @tap="open('plant-detail', 'id=' + p.id)">
-					<image
-						class="plant-image m-photo"
+					<view class="plant-image"><MAlbumEntry :id="p.id" place="mini"/><image
+						class="album-plant-photo m-photo"
 						:src="plantPhoto(p)"
 						mode="aspectFill"
 						@error="failedPhotos[p.id] = p.avatar || ''"
 					/>
-					<view class="plant-copy">
+					</view><view class="plant-copy">
 						<view class="m-name">{{ p.name }}</view>
 						<view class="m-sub"
 							>{{ p.speciesName || "绿植" }} · {{ LOCATION_NAMES[p.location] }}</view
@@ -163,6 +163,7 @@
 	</MPage>
 </template>
 <script setup lang="ts">
+import MAlbumEntry from "@/components/MAlbumEntry.uvue";
 import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
@@ -450,7 +451,8 @@ onShow(() => {
 	min-width: 0;
 	text-align: left;
 }
-.plant-image {
+.album-plant-photo{width:100%;height:100%;border-radius:9px}
+.plant-image {position:relative;
 	flex-shrink: 0;
 	width: 43%;
 	max-width: 120px;

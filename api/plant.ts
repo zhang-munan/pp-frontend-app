@@ -31,6 +31,8 @@ export interface PlantCare {
   plantId: number
   type: number // 0浇水 1施肥 2换盆 3拍照 4其他 5晒太阳
   occurDate: string
+  media?:string[]
+  attachments?:string
   photo?: string
   height?: number
   milestone?: string
@@ -164,6 +166,8 @@ export function addCare(data: {
   plantId: number
   type: number
   occurDate?: string
+  media?:string[]
+  attachments?:string
   photo?: string
   height?: number
   milestone?: string

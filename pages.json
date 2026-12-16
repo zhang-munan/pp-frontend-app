@@ -30,6 +30,11 @@
     {
       "root": "package-user",
       "pages": [
+        { "path": "album", "style": { "navigationStyle": "custom" } },
+        { "path": "album-upload", "style": { "navigationStyle": "custom" } },
+        { "path": "storage", "style": { "navigationStyle": "custom" } },
+        { "path": "storage-files", "style": { "navigationStyle": "custom" } },
+        { "path": "expansion", "style": { "navigationStyle": "custom" } },
         {
           "path": "login",
           "style": {

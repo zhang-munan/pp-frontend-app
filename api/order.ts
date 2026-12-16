@@ -9,7 +9,10 @@ export interface ProductInfo {
   id: number
   name: string
   subtitle?: string
-  planType: number // 0月卡 1年卡 2终身
+  planType: number // 0月卡 1年卡 2终身 3扩容
+  storageMB: number
+  version: string
+  freeMB: number
   durationDays: number
   tagContent?: string
   tagBackgroundColor?: string
@@ -22,6 +25,7 @@ export interface ProductInfo {
 }
 
 export interface MemberStatus {
+  storage:{plan:number;mb:number;until?:string}
   isPlus: boolean
   isLifetime: boolean
   expireTime: string | null
@@ -32,6 +36,7 @@ export interface MemberStatus {
 export interface OrderInfo {
   id: number
   orderNo: string
+  orderType:number
   productId?: number
   productName?: string
   originalPrice: number
@@ -81,11 +86,11 @@ export function currentPlatform(): string {
   // #endif
 }
 
-export function createOrder(productId: number) {
+export function createOrder(productId: number, version: string) {
   return request<OrderInfo>({
     url: `${ORDER}/create`,
     method: 'POST',
-    data: { productId, platform: currentPlatform() }
+    data: { productId, version, platform: currentPlatform() }
   })
 }
 
