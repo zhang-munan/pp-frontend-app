@@ -202,7 +202,7 @@
 						class="season-switch"
 						aria-label="根据季节自动调整浇水周期"
 						:checked="autoSeason"
-						color="#51ae88"
+						:color="theme.primary"
 						@change="autoSeason = $event.detail.value" /></view
 			></view>
 			<view v-if="showAdvanced" class="m-card advanced-card"
@@ -319,6 +319,7 @@
 	</MPage>
 </template>
 <script setup lang="ts">
+import { useTheme } from "@/utils/theme";
 import { ref, watch, onUnmounted } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
@@ -336,6 +337,7 @@ import {
 } from "@/api/plant";
 import { useMaoyu, asset, dateKey, requireLogin, open } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
+const theme = useTheme();
 const { guest, visiblePlants, refresh } = useMaoyu(),
 	searchMode = ref(false),
 	keyword = ref(""),
@@ -609,7 +611,7 @@ onLoad(async (opts) => {
 }
 .species-query {
 	gap: 10px;
-	border: 1px solid #55ab87;
+	border: 1px solid var(--m-primary);
 	border-radius: 13px;
 	min-height: 50px;
 	padding: 0 12px;
@@ -640,7 +642,7 @@ onLoad(async (opts) => {
 	flex-shrink: 0;
 }
 .result-leaf {
-	background: #edf6ef;
+	background: var(--m-soft);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -655,8 +657,8 @@ onLoad(async (opts) => {
 	flex: 1;
 	padding: 8px 5px;
 	border-radius: 22px;
-	color: #268863;
-	background: #e8f4ec;
+	color: var(--m-accent);
+	background: var(--m-soft);
 	min-width: 0;
 	font-size: 13px;
 }
@@ -747,8 +749,8 @@ onLoad(async (opts) => {
 .form-chevron {
 	width: 7px;
 	height: 7px;
-	border-top: 1.5px solid #a2a3aa;
-	border-right: 1.5px solid #a2a3aa;
+	border-top: 1.5px solid var(--m-accent);
+	border-right: 1.5px solid var(--m-accent);
 	transform: rotate(45deg);
 	flex-shrink: 0;
 }
@@ -795,9 +797,9 @@ onLoad(async (opts) => {
 	padding: 0;
 }
 .location-option.selected {
-	background: #50ae87;
-	border-color: #50ae87;
-	color: #fff;
+	background: var(--m-primary);
+	border-color: var(--m-primary);
+	color: var(--m-on-primary);
 }
 .location-icon {
 	width: 20px;
@@ -824,7 +826,7 @@ onLoad(async (opts) => {
 	margin-top: 3px;
 }
 .cycle-control {
-	background: #edf7f1;
+	background: var(--m-soft);
 	border-radius: 11px;
 	padding: 10px 14px;
 	display: flex;
@@ -853,7 +855,7 @@ onLoad(async (opts) => {
 	height: 24px;
 	font-size: 22px;
 	font-weight: 600;
-	color: #4ba47f;
+	color: var(--m-accent);
 	text-align: center;
 	min-width: 19px;
 }
@@ -923,9 +925,9 @@ onLoad(async (opts) => {
 	padding: 0;
 }
 .last-water-option.selected {
-	border-color: #50ad86;
-	background: #eef7f2;
-	color: #218b60;
+	border-color: var(--m-primary);
+	background: var(--m-tint);
+	color: var(--m-accent);
 }
 .water-date-picker {
 	flex: 1;
@@ -938,8 +940,8 @@ onLoad(async (opts) => {
 	justify-content: space-between;
 	margin-top: 10px;
 	height: 42px;
-	background: #eef7f2;
-	border: 1px solid #a7d3bc;
+	background: var(--m-tint);
+	border: 1px solid var(--m-muted);
 	border-radius: 10px;
 	padding: 0 12px;
 }
@@ -949,16 +951,15 @@ onLoad(async (opts) => {
 	align-items: center;
 	gap: 9px;
 	font-size: 14px;
-	color: #278a62;
+	color: var(--m-accent);
 }
 .manage-records {
 	min-height: 36px;
 	font-size: 12px;
-	color: #678575;
+	color: var(--m-accent);
 	gap: 6px;
 }
 .manage-records .form-chevron {
-	border-color: #678575;
 	width: 5px;
 	height: 5px;
 }
@@ -978,8 +979,6 @@ onLoad(async (opts) => {
 	height: 49px;
 	min-height: 49px;
 	border-radius: 28px;
-	border-color: #50ae88;
-	background: #50ae88;
 	font-size: 18px;
 	font-weight: 650;
 }

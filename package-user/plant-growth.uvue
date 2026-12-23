@@ -225,12 +225,12 @@ onShow(async () => {
 	width: 10px;
 	height: 10px;
 	border-radius: 50%;
-	background: #48aa7b;
+	background: var(--m-primary);
 }
 .line {
 	flex: 1;
 	width: 1px;
-	background: #b6dec8;
+	background: var(--m-line);
 }
 .record {
 	gap: 9px;

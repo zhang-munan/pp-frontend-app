@@ -134,7 +134,7 @@ const stats = computed(() => {
 		return {
 			label,
 			bytes,
-			color: ["#48b182", "#f2b454", "#91afcf"][i],
+			color: ["var(--m-accent)", "#f2b454", "#91afcf"][i],
 			width: (100 * bytes) / Math.max(s.totalBytes, s.usedBytes, 1) + "%"
 		};
 	});
@@ -172,7 +172,7 @@ onShow(load);
 	flex-direction: row;
 	overflow: hidden;
 	border-radius: 5px;
-	background: #edf2ee;
+	background: var(--m-line);
 	margin-top: 10px;
 }
 .tags {
@@ -204,8 +204,8 @@ onShow(load);
 	margin: 10px 0 22px;
 }
 .upsell {
-	background: #fff5dc;
-	color: #815914;
+	background: var(--m-soft);
+	color: var(--m-strong);
 	padding: 20px;
 	border-radius: 15px;
 }

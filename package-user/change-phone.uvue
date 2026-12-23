@@ -255,8 +255,8 @@ onUnmounted(() => {
 	margin-bottom: 5px;
 }
 .phone-optional {
-	color: #439b76;
-	background: #edf6ee;
+	color: var(--m-accent);
+	background: var(--m-soft);
 	border-radius: 8px;
 	font-size: 11px;
 	padding: 2px 7px;
@@ -286,7 +286,7 @@ onUnmounted(() => {
 	padding-right: 11px;
 }
 .sms-send {
-	color: #369d76;
+	color: var(--m-accent);
 	font-size: 12px;
 	border-left: 1px solid #eeefed;
 	padding-left: 11px;

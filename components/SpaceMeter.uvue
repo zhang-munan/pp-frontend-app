@@ -2,7 +2,7 @@
 	<view v-if="space" class="meter">
 		<view class="m-between"
 			><view class="m-row" @tap="open('storage')"
-				><view class="cloud-icon" /><text class="meter-title">账号空间</text
+				><view class="cloud-icon m-green" /><text class="meter-title">账号空间</text
 				><text class="meter-info"
 					>{{ units(space.usedBytes) }} / {{ units(space.totalBytes) }}</text
 				></view
@@ -48,9 +48,10 @@ const percent = computed(() =>
 	color: #63746b;
 }
 .cloud-icon {
+	overflow: visible;
 	height: 10px;
 	width: 17px;
-	border: 2px solid #2aa673;
+	border: 2px solid currentColor;
 	border-radius: 8px;
 	position: relative;
 	margin-top: 4px;
@@ -62,27 +63,26 @@ const percent = computed(() =>
 	left: 1px;
 	height: 6px;
 	width: 8px;
-	border: 2px solid #2aa673;
-	background: white;
+	border: 2px solid currentColor;
+	background: var(--card-surface, #fff);
 	border-bottom: 0;
 	border-radius: 7px 7px 0 0;
 }
 .meter .expand-btn {
 	height: 33px;
 	min-width: 44px;
-	color: #239767;
 	font-size: 13px;
 }
 .track {
 	height: 6px;
 	border-radius: 6px;
 	overflow: hidden;
-	background: #e8eee9;
+	background: var(--m-line);
 	margin-top: 4px;
 }
 .fill {
 	height: 100%;
-	background: #46b37e;
+	background: var(--m-primary);
 	border-radius: 6px;
 }
 .fill.warning {

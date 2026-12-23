@@ -154,8 +154,8 @@ onShow(async () => {
 	text-align: center;
 }
 .badge.earned {
-	background: #eef8f1;
-	border-color: #cfe9d8;
+	background: var(--m-tint);
+	border-color: var(--m-line);
 }
 .badge .m-name {
 	font-size: 14px;
@@ -174,8 +174,8 @@ onShow(async () => {
 }
 .got {
 	font-size: 11px;
-	color: #2f8f5b;
-	background: #dff1e6;
+	color: var(--m-accent);
+	background: var(--m-soft);
 	border-radius: 10px;
 	padding: 2px 10px;
 }
@@ -188,7 +188,7 @@ onShow(async () => {
 }
 .progress-bar {
 	height: 100%;
-	background: #48aa7b;
+	background: var(--m-primary);
 }
 .plus-tip {
 	margin-top: 12px;

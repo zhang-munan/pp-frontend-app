@@ -126,8 +126,8 @@ onShow(load);
 <style scoped>
 .m-card.account {
 	padding: 19px;
-	background: linear-gradient(120deg, #e4f6eb, #f1f8ee);
-	color: #235742;
+	background: linear-gradient(120deg, var(--m-soft), var(--m-tint));
+	color: var(--m-strong);
 }
 .volume {
 	margin: 14px 0 8px;
@@ -140,13 +140,13 @@ onShow(load);
 .track {
 	height: 6px;
 	border-radius: 5px;
-	background: #ddece2;
+	background: var(--m-line);
 	overflow: hidden;
 	margin-bottom: 12px;
 }
 .value {
 	height: 100%;
-	background: #3bab79;
+	background: var(--m-primary);
 }
 .pack-header {
 	margin: 24px 0 12px;
@@ -168,13 +168,13 @@ onShow(load);
 	border: 1px solid #dce3dd;
 }
 .packs .pack.active {
-	border-color: #26ac6f;
-	background: #effaf2;
+	border-color: var(--m-primary);
+	background: var(--m-tint);
 }
 .capacity {
 	font-size: 19px;
 	font-weight: 650;
-	color: #193f32;
+	color: var(--m-ink);
 }
 .package-size {
 	width: 100%;
@@ -197,7 +197,7 @@ onShow(load);
 	align-items: center;
 	justify-content: center;
 	border-radius: 50%;
-	background: #2da16b;
+	background: var(--m-primary);
 }
 .rule {
 	display: flex;

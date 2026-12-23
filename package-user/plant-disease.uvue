@@ -108,9 +108,9 @@ onLoad(async (opts) => {
 	border-radius: 22px;
 }
 .tab-row .m-choice.selected {
-	background: #48aa7b;
-	color: #fff;
-	border-color: #48aa7b;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
+	border-color: var(--m-primary);
 }
 .intro {
 	display: flex;
@@ -130,7 +130,7 @@ onLoad(async (opts) => {
 }
 .hint {
 	margin-top: 8px;
-	color: #329e6b;
+	color: var(--m-accent);
 }
 .step {
 	gap: 12px;
@@ -140,8 +140,8 @@ onLoad(async (opts) => {
 	width: 30px;
 	height: 30px;
 	border-radius: 50%;
-	background: #48aa7b;
-	color: #fff;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 	font-weight: 600;
 	display: flex;
 	flex-direction: row;

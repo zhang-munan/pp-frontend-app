@@ -275,7 +275,7 @@ onShow(load);
 	border: 2px solid transparent;
 }
 .side.active {
-	border-color: #48aa7b;
+	border-color: var(--m-primary);
 }
 .side-photo {
 	width: 100%;
@@ -306,10 +306,10 @@ onShow(load);
 	border: 2px solid transparent;
 }
 .thumb.chosen {
-	border-color: #48aa7b;
+	border-color: var(--m-primary);
 }
 .heights {
-	background: #eef7f0;
+	background: var(--m-tint);
 	border-radius: 12px;
 	padding: 14px;
 	margin-top: 12px;
@@ -333,11 +333,11 @@ onShow(load);
 }
 .arrow {
 	font-size: 22px;
-	color: #48aa7b;
+	color: var(--m-accent);
 }
 .gain {
 	font-size: 13px;
-	color: #329e6b;
+	color: var(--m-accent);
 	background: #fff;
 	padding: 4px 14px;
 	border-radius: 14px;

@@ -344,10 +344,10 @@ onShow(() => {
 	min-height: 92px;
 	gap: 10px;
 	padding: 0 8px;
-	color: #27966b;
+	color: var(--m-accent);
 }
 .book-heading .m-heading {
-	color: #27966b;
+	color: var(--m-accent);
 }
 .book-leaves {
 	width: 33%;
@@ -393,7 +393,7 @@ onShow(() => {
 }
 .book-columns {
 	font-weight: 650;
-	background: #e8f4ed;
+	background: var(--m-soft);
 	border-radius: 6px;
 }
 .book-note {
@@ -417,14 +417,14 @@ onShow(() => {
 .pick-mark {
 	width: 18px;
 	height: 18px;
-	border: 1px solid #a8c5b6;
+	border: 1px solid var(--m-muted);
 	border-radius: 5px;
 	align-items: center;
 	justify-content: center;
 }
 .pick-mark.picked {
-	background: #48aa7b;
-	border-color: #48aa7b;
+	background: var(--m-primary);
+	border-color: var(--m-primary);
 }
 .exported-link {
 	margin: 14px auto 0;

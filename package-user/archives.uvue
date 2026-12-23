@@ -305,8 +305,8 @@ onShow(async () => {
 	color: #666c78;
 }
 .archive-tab.active {
-	background: #51ac86;
-	color: white;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 	font-weight: 600;
 }
 .archive-toolbar {
@@ -317,7 +317,7 @@ onShow(async () => {
 .manage-link {
 	gap: 2px;
 	min-height: 38px;
-	color: #339d76;
+	color: var(--m-accent);
 	font-size: 13px;
 }
 .archive-row {
@@ -378,8 +378,8 @@ onShow(async () => {
 }
 .compact.moving,
 .compact.drop-target {
-	border-color: #4ba986;
-	background: #f1f8f4;
+	border-color: var(--m-primary);
+	background: var(--m-tint);
 }
 .sort-handle {
 	flex-direction: column;

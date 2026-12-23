@@ -1,5 +1,9 @@
 <template>
-	<view class="login-page" :style="{ '--login-unit': unit + 'px' }">
+	<view
+		class="login-page"
+		:class="'theme-' + theme.key"
+		:style="{ '--login-unit': unit + 'px', '--m-primary': theme.primary }"
+	>
 		<text class="login-title">登录</text>
 		<image
 			class="login-hero"
@@ -64,6 +68,7 @@
 	</view>
 </template>
 <script setup lang="ts">
+import { useTheme } from "@/utils/theme";
 import { ref } from "vue";
 import { useStore } from "@/.cool";
 // #ifdef MP-WEIXIN
@@ -76,6 +81,7 @@ import { errorMessage } from "@/utils/error";
 import { wxHelper, ensureWechatMpSilentLogin } from "@/.cool/hooks/wx";
 // #endif
 
+const theme = useTheme();
 const unit = ref(Math.min(uni.getSystemInfoSync().windowWidth, 480) / 852);
 const agreed = ref(false),
 	busy = ref(false);
@@ -179,11 +185,12 @@ function back() {
 	min-height: 100vh;
 	margin: 0 auto;
 	overflow: hidden;
-	background: #fafaf8;
+	background: var(--m-page-bg);
 	color: #14161e;
 	font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 .login-title {
+	color: var(--m-ink);
 	position: absolute;
 	top: calc(108 * var(--login-unit));
 	left: calc(51 * var(--login-unit));
@@ -294,11 +301,11 @@ function back() {
 	justify-content: center;
 }
 .login-check-circle.checked {
-	background: #219563;
-	border-color: #219563;
+	background: var(--m-primary);
+	border-color: var(--m-primary);
 }
 .login-check-circle text {
-	color: #fff;
+	color: var(--m-on-primary);
 	font-size: calc(26 * var(--login-unit));
 	line-height: 1;
 }
@@ -310,7 +317,7 @@ function back() {
 	color: #3b3d43;
 }
 .login-legal {
-	color: #159663;
+	color: var(--m-accent);
 	text-decoration: underline;
 	text-underline-offset: calc(3 * var(--login-unit));
 	margin-left: calc(8 * var(--login-unit));
@@ -333,13 +340,13 @@ function back() {
 .login-wechat {
 	top: calc(1402 * var(--login-unit));
 	height: calc(99 * var(--login-unit));
-	background: #239c6a;
-	color: #fff;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 	gap: calc(20 * var(--login-unit));
 }
 .login-wechat[disabled] {
-	background: #bfd2c8;
-	color: #fff;
+	background: var(--m-line);
+	color: var(--m-strong);
 	opacity: 1;
 }
 .login-wechat-icon {
@@ -350,7 +357,7 @@ function back() {
 	font-size: calc(36 * var(--login-unit));
 	font-weight: 600;
 	line-height: 1.4;
-	color: #fff;
+	color: inherit;
 }
 .login-browse {
 	top: calc(1522 * var(--login-unit));

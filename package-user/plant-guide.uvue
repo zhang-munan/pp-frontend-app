@@ -143,7 +143,7 @@ onLoad(async (opts) => {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: #edf5ee;
+	background: var(--m-tint);
 }
 .sci {
 	font-size: 12px;
@@ -166,8 +166,8 @@ onLoad(async (opts) => {
 .tag.ai {
 	display: inline-block;
 	margin-top: 8px;
-	background: #eaf6ef;
-	color: #329e6b;
+	background: var(--m-soft);
+	color: var(--m-accent);
 }
 .section-grid {
 	display: grid;
@@ -183,7 +183,7 @@ onLoad(async (opts) => {
 	width: 40px;
 	height: 40px;
 	border-radius: 50%;
-	background: #eef8f1;
+	background: var(--m-tint);
 	display: flex;
 	flex-direction: row;
 	align-items: center;

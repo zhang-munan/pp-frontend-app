@@ -16,7 +16,7 @@
 						aria-label="通知开关"
 						:checked="!!setting?.enabled"
 						:disabled="saving"
-						color="#46a67e"
+						:color="theme.primary"
 						@change="save({ enabled: $event.detail.value ? 1 : 0 })"
 					/>
 					<image
@@ -59,7 +59,7 @@
 							:aria-label="item.name"
 							:checked="!!setting?.[item.key]"
 							:disabled="saving"
-							color="#46a67e"
+							:color="theme.primary"
 							@change="save({ [item.key]: $event.detail.value ? 1 : 0 })"
 						/>
 					</view>
@@ -172,6 +172,7 @@
 	</MPage>
 </template>
 <script setup lang="ts">
+import { useTheme } from "@/utils/theme";
 import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
@@ -180,6 +181,7 @@ import { messageSetting, saveMessageSetting, type MessageSetting } from "@/api/m
 import { loadSubscribe, subscribeInfo } from "@/utils/subscribe";
 import { useDisplaySettings } from "@/utils/display-settings";
 import { errorMessage } from "@/utils/error";
+const theme = useTheme();
 const { guest, user, refresh } = useMaoyu(),
 	notifications = ref(false),
 	setting = ref<MessageSetting | null>(null),
@@ -352,7 +354,7 @@ function logout() {
 	width: 31px;
 	height: 31px;
 	border-radius: 50%;
-	background: #eaf5ef;
+	background: var(--m-soft);
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -384,9 +386,9 @@ function logout() {
 	background: #f6f7f6;
 }
 .timing .m-choice.selected {
-	background: #4ca780;
-	color: #fff;
-	border-color: #4ca780;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
+	border-color: var(--m-primary);
 }
 .guide-button {
 	min-height: 27px;

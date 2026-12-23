@@ -28,12 +28,12 @@
 			<view class="profile-stats">
 				<view class="profile-stat"
 					><view class="m-sub">陪伴</view
-					><view class="days-line"><text class="stat">{{ guest || !info ? "—" : info.companionDays }}</text
+					><view class="days-line"><text class="stat m-green">{{ guest || !info ? "—" : info.companionDays }}</text
 					><text v-if="!guest && info" class="m-sub unit">天</text></view></view
 				>
 				<view class="profile-stat"
 					><view class="m-sub">小伙伴</view
-					><text class="stat">{{
+					><text class="stat m-green">{{
 						guest
 							? "—"
 							: info
@@ -43,7 +43,7 @@
 				>
 				<view class="profile-stat"
 					><view class="m-sub">打卡</view
-					><text class="stat">{{ guest || !info ? "—" : info.checkinCount }}</text></view
+					><text class="stat m-green">{{ guest || !info ? "—" : info.checkinCount }}</text></view
 				>
 			</view>
 		</view>
@@ -53,10 +53,12 @@
 				:src="asset('mine-design/mine-plus-crown.webp')"
 				mode="aspectFit"
 			/>
-			<view class="plus-info"
-				><view class="plus-name">毛与叶 <text class="plus-word">Plus</text></view
-				><view class="plus-sub">{{ plusText }}</view></view
-			>
+			<view class="plus-info">
+				<view class="m-plus-title plus-name">
+					<text>毛与叶</text><text class="plus-word">Plus</text>
+				</view>
+				<view class="plus-sub">{{ plusText }}</view>
+			</view>
 			<image class="plus-art" :src="asset('mine-design/mine-plus.webp')" mode="aspectFill" />
 			<MIcon name="chevron" color="muted" :size="15" />
 		</button>
@@ -182,7 +184,6 @@ onShow(async () => {
 .stat {
 	font-size: 22px;
 	font-weight: 650;
-	color: #2f9f72;
 	line-height: 1.35;
 }
 .days-line{display:flex;flex-direction:row;align-items:baseline;justify-content:center;gap:3px;white-space:nowrap;flex-wrap:nowrap}
@@ -197,12 +198,15 @@ onShow(async () => {
 	min-height: 64px;
 	border-radius: 12px;
 	background: #fcf5dd;
+	box-shadow: inset 0 0 0 1px var(--m-line);
+	color: var(--m-ink);
 	text-align: left;
 	margin-bottom: 10px;
 	overflow: hidden;
 }
 .plus-info {
 	flex: 1;
+	min-width: 0;
 	z-index: 1;
 }
 .plus-name {
@@ -213,7 +217,7 @@ onShow(async () => {
 	color: #ac842d;
 }
 .plus-sub {
-	color: #9f8b61;
+	color: #806b43;
 	font-size: 11px;
 }
 .plus-art {

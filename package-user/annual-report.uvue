@@ -483,7 +483,7 @@ onShow(() => {
 .year {
 	font-size: 46px;
 	font-weight: 800;
-	color: #1f6b47;
+	color: var(--m-strong);
 	line-height: 1.1;
 }
 .headline {
@@ -565,7 +565,7 @@ onShow(() => {
 .stat-num {
 	font-size: 26px;
 	font-weight: 800;
-	color: #2f8f5b;
+	color: var(--m-accent);
 }
 .stat.small .stat-num {
 	font-size: 20px;
@@ -578,7 +578,7 @@ onShow(() => {
 .weight-num {
 	font-size: 22px;
 	font-weight: 700;
-	color: #2f8f5b;
+	color: var(--m-accent);
 }
 .spark {
 	flex: 1;
@@ -591,7 +591,7 @@ onShow(() => {
 }
 .bar {
 	flex: 1;
-	background: #bfe3cd;
+	background: var(--m-line);
 	border-radius: 3px 3px 0 0;
 }
 .months {
@@ -613,7 +613,7 @@ onShow(() => {
 }
 .month-bar {
 	width: 100%;
-	background: #48aa7b;
+	background: var(--m-primary);
 	border-radius: 3px 3px 0 0;
 }
 .photos {
@@ -721,7 +721,7 @@ onShow(() => {
 }
 .stat.small {
 	min-height: 61px;
-	background: #f1f7f3;
+	background: var(--m-tint);
 }
 .stat:nth-child(2) .stat-num {
 	color: #e5a020;
@@ -741,14 +741,14 @@ onShow(() => {
 	height: 41px;
 	position: relative;
 	margin-left: auto;
-	background: #eef7f0;
+	background: var(--m-tint);
 	border-radius: 6px;
 }
 .spark-dot {
 	position: absolute;
 	width: 4px;
 	height: 4px;
-	background: #49a67e;
+	background: var(--m-primary);
 	border-radius: 50%;
 }
 .spark-line {
@@ -756,7 +756,7 @@ onShow(() => {
 	top: 1px;
 	left: 1px;
 	height: 1px;
-	background: #49a67e;
+	background: var(--m-primary);
 	transform-origin: left center;
 }
 .report-pairs {
@@ -796,10 +796,10 @@ onShow(() => {
 	width: 6px;
 	height: 6px;
 	border-radius: 50%;
-	background: #dce8df;
+	background: var(--m-line);
 }
 .report-dots .active {
-	background: #4ba67d;
+	background: var(--m-primary);
 }
 .poster {
 	border-radius: 11px;
@@ -818,8 +818,8 @@ onShow(() => {
 	padding: 0 23px;
 }
 .poster-variant.active {
-	background: #50a780;
-	color: #fff;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 	border-radius: 20px;
 }
 .actions .m-button {

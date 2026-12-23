@@ -78,7 +78,7 @@
 			>
 			<button class="m-button full" @tap="cancelled = false">重新支付</button>
 			<button class="m-button outline full" @tap="goMine">返回我的</button> </template
-		><template v-else-if="product"
+		><template v-else-if="ready"
 			><view v-if="error" class="m-error" @tap="load">{{ error }}</view
 			><view v-if="!pack" class="m-card plan"
 				><image
@@ -145,14 +145,14 @@
 			/>
 			<button
 				class="m-button full"
-				:disabled="!agreed || paying || pending || !space"
+				:disabled="!canPay"
 				@tap="pay('wechat')"
 			>
 				{{ paying ? "支付中…" : `微信支付 ¥${shortYuan(payAmount)}` }}</button
 			><button
 				v-if="isDev"
 				class="m-button soft full"
-				:disabled="!agreed || paying || pending || !space"
+				:disabled="!canPay"
 				@tap="pay('mock')"
 			>
 				模拟支付（仅开发环境）
@@ -196,6 +196,10 @@ const firstYear = computed(() => !!product.value?.firstYear);
 const payAmount = computed(() => product.value?.payAmount ?? 0);
 const space = ref<Space | null>(null);
 const pack = computed(() => product.value?.planType === 3);
+const ready = computed(() => !!product.value && (!pack.value || !!space.value));
+const canPay = computed(
+	() => ready.value && agreed.value && !paying.value && !pending.value && !paid.value
+);
 const capacity = computed(() => units(Number(product.value?.storageMB) * 1000000));
 const deferred = computed(() => space.value?.base.plan === 1 && product.value?.planType === 0);
 const afterBytes = computed(() => {
@@ -256,16 +260,27 @@ function openAgreement() {
 }
 async function load() {
 	error.value = "";
+	product.value = null;
+	space.value = null;
 	try {
-		const [list, s] = await Promise.all([productList(), summary()]);
-		space.value = s;
+		const list = await productList();
 		product.value = (list || []).find((p) => p.id === productId.value) || null;
-		if (expectedVersion && product.value && expectedVersion !== product.value.version) {
+		const selected = product.value;
+		if (!selected) {
+			error.value = "套餐已下架，请返回重新选择";
+			return;
+		}
+		if (expectedVersion && expectedVersion !== selected.version) {
 			agreed.value = false;
 			error.value = "商品信息有更新，请确认最新价格和容量";
 			expectedVersion = "";
 		}
-		if (!product.value) error.value = "套餐已下架，请返回重新选择";
+		// Plus 只用空间数据做预览，扩容包则必须先核实当前容量。
+		if (!pack.value && !selected.storageMB) return;
+		const preview = await summary().catch(() => null);
+		if (paid.value || product.value !== selected) return;
+		space.value = preview;
+		if (pack.value && !preview) error.value = "账号空间加载失败";
 	} catch (e) {
 		error.value = errorMessage(e, "套餐加载失败");
 	}
@@ -274,15 +289,11 @@ async function finish() {
 	space.value = null;
 	paid.value = true;
 	pending.value = false;
-	try {
-		space.value = await summary();
-		if (!pack.value) status.value = await memberStatus();
-	} catch (e) {
-		status.value = null;
-	}
+	if (!pack.value) status.value = await memberStatus().catch(() => null);
+	if (product.value?.storageMB) space.value = await summary().catch(() => null);
 }
 async function pay(method: "wechat" | "mock") {
-	if (!product.value || !agreed.value || paying.value) return;
+	if (!product.value || !canPay.value) return;
 	// #ifndef MP-WEIXIN
 	if (method === "wechat") {
 		uni.showToast({ title: "请在微信小程序中完成支付", icon: "none" });
@@ -373,7 +384,7 @@ onLoad(async (o) => {
 	color: #f19d21;
 }
 .agree-card {
-	background: #f1f9f3;
+	background: var(--m-tint);
 	font-size: 12px;
 	color: #5e6762;
 }
@@ -387,8 +398,8 @@ onLoad(async (o) => {
 	justify-content: center;
 }
 .checkbox.checked {
-	background: #48aa7b;
-	border-color: #48aa7b;
+	background: var(--m-primary);
+	border-color: var(--m-primary);
 }
 .success {
 	align-items: center;
@@ -400,7 +411,7 @@ onLoad(async (o) => {
 	width: 76px;
 	height: 76px;
 	border-radius: 50%;
-	background: #48aa7b;
+	background: var(--m-primary);
 	display: flex;
 	align-items: center;
 	justify-content: center;

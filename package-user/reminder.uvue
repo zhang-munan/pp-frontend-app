@@ -181,8 +181,8 @@ onLoad(async (o) => {
 	flex-direction: row;
 	align-items: center;
 	gap: 4px;
-	background: #edf7f0;
-	color: #2f7d58;
+	background: var(--m-soft);
+	color: var(--m-accent);
 	border-radius: 12px;
 	padding: 2px 10px;
 	font-size: 12px;
@@ -205,7 +205,7 @@ onLoad(async (o) => {
 	display: flex;
 	flex-direction: row;
 	gap: 12px;
-	background: #f1f9f3;
+	background: var(--m-tint);
 	border-radius: 12px;
 	padding: 14px;
 	margin-top: 10px;
@@ -247,7 +247,7 @@ onLoad(async (o) => {
 }
 .snooze .m-choice {
 	border-radius: 18px;
-	background: #eef7f2;
+	background: var(--m-tint);
 }
 .more-info {
 	gap: 10px;

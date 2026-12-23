@@ -189,9 +189,9 @@ onReachBottom(() => {
 	border-bottom: 2px solid transparent;
 }
 .tab.active {
-	color: #329e6b;
+	color: var(--m-accent);
 	font-weight: 650;
-	border-bottom-color: #48aa7b;
+	border-bottom-color: var(--m-primary);
 }
 .group {
 	margin: 12px 4px 6px;
@@ -206,7 +206,7 @@ onReachBottom(() => {
 	flex-shrink: 0;
 }
 .cover.icon {
-	background: #eef8f1;
+	background: var(--m-tint);
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -230,8 +230,8 @@ onReachBottom(() => {
 	flex-shrink: 0;
 }
 .check.on {
-	background: #48aa7b;
-	border-color: #48aa7b;
+	background: var(--m-primary);
+	border-color: var(--m-primary);
 }
 .danger {
 	color: #d9534f;

@@ -286,7 +286,7 @@ onShow(() => {
 }
 .plant-empty .empty-guide {
 	margin: 12px auto 24px;
-	color: #33966d;
+	color: var(--m-accent);
 	font-size: 14px;
 }
 .plant-empty .empty-note {
@@ -307,15 +307,8 @@ onShow(() => {
 	min-height: 41px;
 	gap: 11px;
 	padding: 5px 7px;
-	border: 1px solid #269a68;
-	background: #329d71;
-	color: #fff;
 	font-size: 16px;
 	line-height: 1.4;
-}
-.plant-actions .outline {
-	background: #fff;
-	color: #259361;
 }
 .calendar-row {
 	display: flex;
@@ -377,15 +370,15 @@ onShow(() => {
 	font-size: 12px;
 }
 .week .day.selected {
-	background: #329d71;
-	color: #fff;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 }
 .day-dot {
 	width: 5px;
 	height: 5px;
 	margin-top: 5px;
 	border-radius: 50%;
-	background: #329d71;
+	background: var(--m-primary);
 }
 .calendar-art {
 	display: block;
@@ -430,7 +423,7 @@ onShow(() => {
 	flex-shrink: 0;
 	gap: 7px;
 	min-height: 43px;
-	color: #222731;
+	color: var(--m-accent);
 	font-size: 13px;
 }
 .plant-card {
@@ -458,7 +451,7 @@ onShow(() => {
 	max-width: 120px;
 	height: 92px;
 	border-radius: 9px;
-	background: #ecf3e9;
+	background: var(--m-soft);
 }
 .plant-copy {
 	flex: 1;
@@ -505,16 +498,16 @@ onShow(() => {
 	width: 100%;
 	padding: 6px 2px;
 	border-radius: 20px;
-	background: #fff2d7;
-	color: #d97505;
+	background: var(--m-soft);
+	color: var(--m-strong);
 	text-align: center;
 	font-size: 12px;
 	font-weight: 650;
 	white-space: nowrap;
 }
 .water-action.later .water-label {
-	background: #e7f4e9;
-	color: #24885e;
+	background: var(--m-tint);
+	color: var(--m-accent);
 }
 .guide-banner {
 	width: 100%;

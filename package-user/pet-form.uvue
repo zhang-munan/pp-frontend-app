@@ -1,5 +1,9 @@
 <template>
-	<view class="m-page m-fixed-nav pet-profile" :class="{ 'profile-details': step === 2 }" :style="pageStyle">
+	<view
+		class="m-page m-fixed-nav pet-profile"
+		:class="['theme-' + theme.key, { 'profile-details': step === 2 }]"
+		:style="pageStyle"
+	>
 		<view class="profile-header m-nav">
 			<button class="profile-back" aria-label="返回" @tap="goBack">
 				<view class="back-arrow" />
@@ -245,6 +249,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTheme } from "@/utils/theme";
 import { computed, ref, watch } from "vue";
 import { upload } from "@/.cool";
 import {
@@ -259,6 +264,7 @@ import { askAi, type AiIdentify } from "@/api/ai";
 import { useMaoyu, asset, dateKey, requireLogin } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
 
+const theme = useTheme();
 const { visiblePets, selectedPet, refresh } = useMaoyu();
 const step = ref(1),
 	editing = ref(false),
@@ -273,6 +279,7 @@ const message = ref(""),
 const windowWidth = ref(Math.min(uni.getSystemInfoSync().windowWidth, 480));
 const designUnit = computed(() => windowWidth.value / (step.value === 1 ? 853 : 830));
 const pageStyle = computed(() => ({
+	"--m-primary": theme.value.primary,
 	"--u": designUnit.value + "px",
 	"--header-top":
 		Math.max(112 * designUnit.value, (uni.getSystemInfoSync().statusBarHeight || 0) + 8) + "px"
@@ -542,13 +549,12 @@ onBackPress(() => {
 .pet-profile {
 	--ink: #191e2c;
 	--muted: #858791;
-	--green: #52b58b;
 	width: 100%;
 	max-width: 480px;
 	min-height: 100vh;
 	margin: 0 auto;
 	padding: 0 0 calc(100 * var(--u) + env(safe-area-inset-bottom));
-	background: #fafaf9;
+	background: var(--m-page-bg);
 	color: var(--ink);
 	font-size: calc(30 * var(--u));
 	line-height: 1.4;
@@ -588,12 +594,13 @@ onBackPress(() => {
 .back-arrow {
 	width: calc(27 * var(--u));
 	height: calc(27 * var(--u));
-	border-left: calc(4 * var(--u)) solid var(--ink);
-	border-bottom: calc(4 * var(--u)) solid var(--ink);
+	border-left: calc(4 * var(--u)) solid var(--m-ink);
+	border-bottom: calc(4 * var(--u)) solid var(--m-ink);
 	transform: rotate(45deg);
 	border-radius: calc(2 * var(--u));
 }
 .profile-title {
+	color: var(--m-ink);
 	font-size: calc(42 * var(--u));
 	font-weight: 650;
 	white-space: nowrap;
@@ -630,8 +637,8 @@ onBackPress(() => {
 }
 .active .step-number,
 .details-heading .step-number {
-	background: var(--green);
-	color: #fff;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 }
 .step-label {
 	margin-top: calc(12 * var(--u));
@@ -640,7 +647,7 @@ onBackPress(() => {
 	white-space: nowrap;
 }
 .active .step-label {
-	color: var(--green);
+	color: var(--m-accent);
 }
 .progress-track {
 	position: absolute;
@@ -655,7 +662,7 @@ onBackPress(() => {
 .progress-fill {
 	width: 50%;
 	height: 100%;
-	background: var(--green);
+	background: var(--m-primary);
 }
 .species-heading {
 	display: block;
@@ -683,7 +690,7 @@ onBackPress(() => {
 	box-shadow: 0 calc(4 * var(--u)) calc(20 * var(--u)) #29352e03;
 }
 .pet-profile .species-card.chosen {
-	border-color: #4cb587;
+	border-color: var(--m-primary);
 }
 .species-photo {
 	display: block;
@@ -708,15 +715,15 @@ onBackPress(() => {
 	justify-content: center;
 	width: calc(44 * var(--u));
 	height: calc(44 * var(--u));
-	background: var(--green);
+	background: var(--m-primary);
 	border-radius: 50%;
 }
 .check-mark {
 	width: calc(21 * var(--u));
 	height: calc(12 * var(--u));
 	margin-top: calc(-5 * var(--u));
-	border-left: calc(4 * var(--u)) solid white;
-	border-bottom: calc(4 * var(--u)) solid white;
+	border-left: calc(4 * var(--u)) solid var(--m-on-primary);
+	border-bottom: calc(4 * var(--u)) solid var(--m-on-primary);
 	transform: rotate(-45deg);
 }
 .pet-profile .species-note {
@@ -732,8 +739,8 @@ onBackPress(() => {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	color: #fff;
-	background: #52b58b;
+	color: var(--m-on-primary);
+	background: var(--m-primary);
 	font-size: calc(36 * var(--u));
 	font-weight: 650;
 	letter-spacing: calc(1 * var(--u));
@@ -785,7 +792,7 @@ onBackPress(() => {
 	padding: calc(8 * var(--u));
 	border-radius: 50%;
 	overflow: visible;
-	background: #fafffe;
+	background: var(--m-tint);
 }
 .avatar-photo {
 	display: block;
@@ -804,7 +811,7 @@ onBackPress(() => {
 	height: calc(82 * var(--u));
 	border: calc(7 * var(--u)) solid white;
 	border-radius: 50%;
-	background: var(--green);
+	background: var(--m-primary);
 }
 .avatar-camera image {
 	width: calc(38 * var(--u));
@@ -916,8 +923,8 @@ onBackPress(() => {
 	width: calc(16 * var(--u));
 	height: calc(16 * var(--u));
 	margin: calc(-7 * var(--u)) calc(4 * var(--u)) 0 0;
-	border-right: calc(3 * var(--u)) solid #858992;
-	border-bottom: calc(3 * var(--u)) solid #858992;
+	border-right: calc(3 * var(--u)) solid var(--m-accent);
+	border-bottom: calc(3 * var(--u)) solid var(--m-accent);
 	transform: rotate(45deg);
 }
 .breed-controls {
@@ -974,8 +981,8 @@ onBackPress(() => {
 }
 .pet-profile .profile-choice.selected {
 	border-color: transparent;
-	color: #3e9e74;
-	background: #f0f8f4;
+	color: var(--m-accent);
+	background: var(--m-tint);
 	font-weight: 600;
 }
 .choice-radio {
@@ -987,7 +994,7 @@ onBackPress(() => {
 	background: #fff;
 }
 .selected .choice-radio {
-	border: calc(10 * var(--u)) solid #48ad81;
+	border: calc(10 * var(--u)) solid var(--m-primary);
 }
 .profile-choice:first-child {
 	flex: 1.1;

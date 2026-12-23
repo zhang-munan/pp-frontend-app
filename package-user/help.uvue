@@ -332,7 +332,7 @@ onLoad((o) => {
 	justify-content: center;
 }
 .reply {
-	background: #f2f8f4;
+	background: var(--m-tint);
 	border-radius: 10px;
 	padding: 10px 12px;
 	margin-top: 10px;
@@ -351,7 +351,7 @@ onLoad((o) => {
 .about-name {
 	font-size: 30px;
 	font-weight: 700;
-	color: #2f4a35;
+	color: var(--m-ink);
 	letter-spacing: 4px;
 }
 .version {
@@ -400,8 +400,8 @@ onLoad((o) => {
 	flex: 1;
 }
 .feedback-card .m-choice.selected {
-	background: #4ba781;
-	color: #fff;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 }
 .feedback-card .m-textarea {
 	width: 100%;

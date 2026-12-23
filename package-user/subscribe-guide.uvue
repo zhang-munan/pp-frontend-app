@@ -128,7 +128,7 @@ onShow(async () => {
 .channel-icon {
 	width: 56px;
 	height: 56px;
-	background: #e9f5ee;
+	background: var(--m-soft);
 	border-radius: 50%;
 	display: flex;
 	flex-direction: row;

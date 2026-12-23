@@ -421,7 +421,7 @@ onReachBottom(() => {
 }
 .album-tabs .album-tab.current {
 	font-weight: 600;
-	color: #179862;
+	color: var(--m-accent);
 }
 .album-tab.current::before {
 	content: "";
@@ -431,12 +431,12 @@ onReachBottom(() => {
 	width: 76%;
 	height: 3px;
 	border-radius: 4px;
-	background: #28a872;
+	background: var(--m-primary);
 }
 .album-tabs .choose-source,
 .day .select-day {
 	font-size: 13px;
-	color: #557266;
+	color: var(--m-accent);
 }
 .day {
 	margin-bottom: 17px;
@@ -456,7 +456,7 @@ onReachBottom(() => {
 	position: relative;
 	overflow: hidden;
 	border-radius: 10px;
-	background: #e8efe9;
+	background: var(--m-soft);
 }
 .photo {
 	width: 100%;
@@ -497,7 +497,7 @@ onReachBottom(() => {
 	justify-content: center;
 }
 .chosen {
-	background: #289d67;
+	background: var(--m-primary);
 }
 .album-footer {
 	position: fixed;
@@ -545,7 +545,7 @@ onReachBottom(() => {
 	max-width: 480px;
 	z-index: 30;
 	padding: 0 15px;
-	background: #fafaf7;
+	background: var(--m-page-bg);
 	overflow: auto;
 	box-sizing: border-box;
 }

@@ -249,9 +249,9 @@ onLoad(async (opts) => {
 	gap: 4px;
 }
 .growth-card .m-choice.selected {
-	background: #4aa982;
-	color: #fff;
-	border-color: #4aa982;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
+	border-color: var(--m-primary);
 }
 .growth-card .care-remark {
 	width: 100%;

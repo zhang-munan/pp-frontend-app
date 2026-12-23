@@ -203,7 +203,7 @@ onShow(async () => {
 	overflow: hidden;
 }
 .pet-avatar-selected {
-	border-color: #329e6b;
+	border-color: var(--m-primary);
 }
 .pet-avatar-photo {
 	width: 100%;
@@ -214,7 +214,7 @@ onShow(async () => {
 	content: "";
 	width: 22px;
 	height: 3px;
-	background: #329e6b;
+	background: var(--m-primary);
 	position: absolute;
 	bottom: 0;
 	top: auto;
@@ -296,7 +296,8 @@ onShow(async () => {
 	gap: 9px;
 	height: 72px;
 	border-radius: 13px;
-	background: #fff;
+	background: var(--m-tint);
+	color: var(--m-ink);
 	box-shadow: 0 3px 12px #2a442609;
 	font-size: 13px;
 }

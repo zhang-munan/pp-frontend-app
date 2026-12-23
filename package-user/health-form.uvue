@@ -94,7 +94,7 @@
 					<view class="deworm-label">提醒</view>
 					<view class="deworm-support">到期时发送提醒</view>
 				</view>
-				<switch class="deworm-switch" aria-label="驱虫提醒" :checked="form.remind === 1" color="#43a67d" @change="form.remind = $event.detail.value ? 1 : 0" />
+				<switch class="deworm-switch" aria-label="驱虫提醒" :checked="form.remind === 1" :color="theme.primary" @change="form.remind = $event.detail.value ? 1 : 0" />
 			</view>
 			<view class="deworm-remark">
 				<view class="deworm-label">备注 (选填)</view>
@@ -173,7 +173,7 @@
 						<view class="med-form-label">用药提醒</view>
 						<view class="med-form-support">到点提醒我，避免漏服</view>
 					</view>
-					<switch class="med-form-switch" aria-label="用药提醒" :checked="form.remind === 1" color="#47a67e" @change="form.remind = $event.detail.value ? 1 : 0" />
+					<switch class="med-form-switch" aria-label="用药提醒" :checked="form.remind === 1" :color="theme.primary" @change="form.remind = $event.detail.value ? 1 : 0" />
 				</view>
 				<view v-if="editing || form.remark" class="med-form-remark">
 					<view class="med-form-label">备注（选填）</view>
@@ -333,7 +333,7 @@
 				><view class="m-sub">到期前与当天发送提醒</view></view
 			><switch
 				:checked="form.remind === 1"
-				color="#48aa7b"
+				:color="theme.primary"
 				@change="form.remind = $event.detail.value ? 1 : 0"
 		/></view>
 		<view v-if="type !== 5 && (type === 4 || photos.length)" :class="type === 4 ? 'visit-form-card visit-photo-card' : 'm-card'">
@@ -398,6 +398,7 @@
 	</MPage>
 </template>
 <script setup lang="ts">
+import { useTheme } from "@/utils/theme";
 import MediaPicker from "@/components/MediaPicker.uvue";
 import SpaceMeter from "@/components/SpaceMeter.uvue";
 import { type Media, type Space, summary, uploadMedia, cancelMedia, isVideo } from "@/api/album";
@@ -423,6 +424,7 @@ import { useMaoyu, asset, photo, dateKey, addDays, requireLogin } from "@/compos
 import { errorMessage } from "@/utils/error";
 import { askSubscribe } from "@/utils/subscribe";
 
+const theme = useTheme();
 const FALLBACK: HealthPresets = {
 	vaccine: [],
 	deworm: [
@@ -922,7 +924,7 @@ onLoad(async (opts) => {
 	color: #707b87;
 	font-size: 11px;
 }
-.daily-heading .daily-custom-selected { color: #2d8f66; }
+.daily-heading .daily-custom-selected { color: var(--m-accent); }
 .daily-grid {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -941,9 +943,9 @@ onLoad(async (opts) => {
 	font-weight: 650;
 }
 .daily-grid .daily-selected {
-	border-color: #38a479;
-	background: #eaf5ef;
-	color: #268b65;
+	border-color: var(--m-primary);
+	background: var(--m-soft);
+	color: var(--m-accent);
 }
 .daily-symbol { width: 47px; height: 47px; }
 .daily-tick,
@@ -952,7 +954,7 @@ onLoad(async (opts) => {
 	align-items: center;
 	justify-content: center;
 	border-radius: 50%;
-	background: #43a47c;
+	background: var(--m-primary);
 }
 .daily-tick {
 	position: absolute;
@@ -1038,9 +1040,6 @@ onLoad(async (opts) => {
 	min-height: 45px;
 	margin-top: 0;
 	border-radius: 25px;
-	background: #4da682;
-	border-color: #4da682;
-	color: #fff;
 	font-size: 17px;
 }
 .daily-confirm {
@@ -1060,8 +1059,8 @@ onLoad(async (opts) => {
 	min-height: 34px;
 	padding: 5px 10px;
 	border-radius: 20px;
-	background: #e7f5ee;
-	color: #27895f;
+	background: var(--m-soft);
+	color: var(--m-accent);
 	font-size: 12px;
 }
 .daily-confirm-check { width: 20px; height: 20px; }
@@ -1069,8 +1068,8 @@ onLoad(async (opts) => {
 	min-height: 24px;
 	margin-left: 5px;
 	padding-left: 10px;
-	border-left: 1px solid #bfe0d0;
-	color: #27895f;
+	border-left: 1px solid var(--m-line);
+	color: var(--m-accent);
 	font-size: 12px;
 }
 .daily-confirm-art {
@@ -1192,9 +1191,6 @@ onLoad(async (opts) => {
 	min-height: 47px;
 	margin-top: 0;
 	border-radius: 26px;
-	background: #47a67e;
-	border-color: #47a67e;
-	color: #fff;
 	font-size: 17px;
 }
 @media (max-width: 350px) {
@@ -1253,9 +1249,9 @@ onLoad(async (opts) => {
 }
 .med-form-frequencies .med-form-selected,
 .med-form-extra-frequencies .med-form-selected {
-	background: #47a67e;
-	border-color: #47a67e;
-	color: #fff;
+	background: var(--m-primary);
+	border-color: var(--m-primary);
+	color: var(--m-on-primary);
 	font-weight: 650;
 }
 .med-form-extra-frequencies .med-form-extra {
@@ -1278,8 +1274,8 @@ onLoad(async (opts) => {
 	width: 34%;
 	min-width: 91px;
 	justify-content: space-between;
-	border: 1px solid #d9eae2;
-	background: #eef7f2;
+	border: 1px solid var(--m-line);
+	background: var(--m-tint);
 	color: #202735;
 }
 .med-form-time {
@@ -1296,8 +1292,8 @@ onLoad(async (opts) => {
 }
 .med-form-add-time {
 	gap: 4px;
-	border: 1px dashed #9bcbb8;
-	color: #278a65;
+	border: 1px dashed var(--m-muted);
+	color: var(--m-accent);
 }
 .med-form-date {
 	margin-top: 0;
@@ -1365,9 +1361,6 @@ onLoad(async (opts) => {
 	min-height: 46px;
 	margin-top: 10px;
 	border-radius: 25px;
-	background: #47a67e;
-	border-color: #47a67e;
-	color: #fff;
 	font-size: 17px;
 }
 .deworm-form {
@@ -1409,8 +1402,8 @@ onLoad(async (opts) => {
 	font-size: 14px;
 }
 .deworm-types .deworm-type-selected {
-	background: #43a67d;
-	color: #fff;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 }
 .deworm-control {
 	width: 71%;
@@ -1449,7 +1442,7 @@ onLoad(async (opts) => {
 	white-space: normal;
 }
 .deworm-change {
-	color: #279267;
+	color: var(--m-accent);
 	flex-shrink: 0;
 }
 .deworm-placeholder {
@@ -1500,9 +1493,6 @@ onLoad(async (opts) => {
 	min-height: 52px;
 	margin-top: 20px;
 	border-radius: 14px;
-	background: #43a67d;
-	border-color: #43a67d;
-	color: #fff;
 	font-size: 16px;
 }
 .record-input {
@@ -1526,12 +1516,12 @@ onLoad(async (opts) => {
 .weight-last { margin-top: 7px; }
 .weight-units { gap: 4px; padding: 3px; border-radius: 10px; background: #f3f5f2; }
 .weight-units .m-plain { min-width: 36px; min-height: 41px; justify-content: center; padding: 5px; border-radius: 8px; }
-.weight-units .active { background: #48aa7b; color: #fff; }
+.weight-units .active { background: var(--m-primary); color: var(--m-on-primary); }
 .weight-input {
 	height: 64px;
 	font-size: 38px;
 	text-align: center;
-	color: #329e6b;
+	color: var(--m-accent);
 	font-weight: 650;
 }
 .date-row {

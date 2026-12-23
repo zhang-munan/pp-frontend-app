@@ -50,7 +50,7 @@ const artSrc = computed(() => {
 	width: 39px;
 	height: 38px;
 	border-radius: 11px;
-	background: #e9f5ef;
+	background: var(--m-soft);
 }
 .health-record-icon.round { height: 39px; border-radius: 50%; }
 .health-record-icon.sand { background: #fbf3e7; }

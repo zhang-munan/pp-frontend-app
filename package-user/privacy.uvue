@@ -152,7 +152,7 @@ function confirmLogoff() {
 	width: 42px;
 	height: 42px;
 	border-radius: 50%;
-	background: #e6f3ec;
+	background: var(--m-soft);
 	display: flex;
 	align-items: center;
 	justify-content: center;

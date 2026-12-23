@@ -178,16 +178,16 @@ onShow(() => requireLogin());
 	flex-shrink: 0;
 }
 .check.on {
-	background: #48aa7b;
-	border-color: #48aa7b;
+	background: var(--m-primary);
+	border-color: var(--m-primary);
 }
 .format {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
 	gap: 10px;
-	border: 1px solid #48aa7b;
-	background: #eef7f1;
+	border: 1px solid var(--m-primary);
+	background: var(--m-tint);
 	border-radius: 12px;
 	padding: 12px 14px;
 	margin: 10px 0 6px;
@@ -197,18 +197,18 @@ onShow(() => requireLogin());
 	width: 18px;
 	height: 18px;
 	border-radius: 50%;
-	border: 5px solid #48aa7b;
+	border: 5px solid var(--m-primary);
 	background: #fff;
 }
 .ready {
-	background: #eef7f1;
+	background: var(--m-tint);
 	margin-top: 14px;
 }
 .file-icon {
 	width: 44px;
 	height: 44px;
 	border-radius: 50%;
-	background: #48aa7b;
+	background: var(--m-primary);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -228,9 +228,9 @@ onShow(() => requireLogin());
 	background: #f6f7f6;
 }
 .export-scope .m-choice.selected {
-	background: #48a47e;
-	border-color: #48a47e;
-	color: #fff;
+	background: var(--m-primary);
+	border-color: var(--m-primary);
+	color: var(--m-on-primary);
 }
 .check-row {
 	min-height: 32px;
