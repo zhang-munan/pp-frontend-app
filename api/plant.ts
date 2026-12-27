@@ -44,6 +44,7 @@ export interface PlantSpecies {
   id: number
   name: string
   alias?: string
+  imageUrl?: string | null
   waterCycleDays: number
   fertilizeCycleDays?: number
   light: number

@@ -2,11 +2,11 @@
 	<MPage :title="speciesName + '养护'" layout="care-design-page" back
 		><view class="m-card hero"
 			><image
-				v-if="guidePhoto"
+				v-if="guidePhoto && photoFailedUrl !== guidePhoto"
 				class="hero-photo"
 				:src="guidePhoto"
 				mode="aspectFill"
-				@error="photoFailed = true"
+				@error="photoFailedUrl = speciesImageUrl"
 			/><view v-else class="hero-photo hero-placeholder"><MIcon name="leaf" :size="36" /></view
 			><view class="m-grow"
 				><view class="m-heading">{{ speciesName }}</view
@@ -21,12 +21,16 @@
 					><text class="tag">{{
 						DIFFICULTY_NAMES[guide.species.difficulty] || "一般"
 					}}</text></view
-				><view v-if="guide?.aiReviewed" class="tag ai">AI 整理 · 人工审核</view></view
+				><!-- AI 整理标签暂隐藏（待上线后再开启，勿删）
+				<view v-if="guide?.aiReviewed" class="tag ai">AI 整理 · 人工审核</view>
+				-->
+			</view
 			></view
 		>
 		<view v-if="loading" class="m-note">正在查找品种攻略…</view>
 		<view v-else-if="error" class="m-error" @tap="load">{{ error }} · 点击重试</view>
 		<template v-else
+			><view v-if="!guide" class="m-note">该品种的攻略暂未发布，以下为通用养护建议。</view
 			><view class="m-heading m-section">养护要点</view
 			><view class="m-sub">{{
 				guide?.species
@@ -57,10 +61,12 @@
 			></template
 		>
 		<button class="m-button full" @tap="open('plant-disease')">查看病害急救 ›</button>
+		<!-- AI 入口暂隐藏（待备案完成后再开启，勿删）
 		<button class="m-banner m-plain" @tap="open('ask', 'mode=diagnose')">
 			<MIcon name="chat" /><text class="m-grow">叶子有异样？拍照问问智慧助手</text
 			><MIcon name="chevron" :size="18" /></button
-	></MPage>
+		>
+		--></MPage>
 </template>
 <script setup lang="ts">
 import { ref, computed } from "vue";
@@ -69,15 +75,15 @@ import MIcon from "@/components/MIcon.uvue";
 import { speciesGuide, LIGHT_NAMES, DIFFICULTY_NAMES, type SpeciesGuide } from "@/api/plant";
 import { useMaoyu, asset, photo, open } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
-import { plantGuidePhoto } from "@/utils/plant-guide-photo";
 const ICONS = ["sun", "water", "pill", "home", "leaf", "medical"];
 const { visiblePlants, refresh } = useMaoyu(),
 	id = ref(0),
 	speciesId = ref(0),
 	queryName = ref(""),
 	guide = ref<SpeciesGuide | null>(null),
+	ownerPhoto = ref<{ plantId?: number; url?: string }>(),
 	loading = ref(false),
-	photoFailed = ref(false),
+	photoFailedUrl = ref(""),
 	error = ref("");
 const plant = computed(() =>
 	id.value
@@ -88,11 +94,14 @@ const plant = computed(() =>
 );
 const plantSpecies = computed(() => queryName.value || plant.value?.speciesName || "");
 const speciesName = computed(() => guide.value?.species?.name || plantSpecies.value || "绿植");
+const speciesImageUrl = computed(() => guide.value?.species?.imageUrl || "");
 const guidePhoto = computed(() => {
-	if (speciesId.value) return photoFailed.value ? "" : plantGuidePhoto(speciesName.value);
-	if (speciesName.value === "龟背竹") return asset("ui-audit/guide-monstera.webp");
-	if (plant.value?.avatar && !photoFailed.value) return photo(plant.value);
-	return photo({ speciesName: speciesName.value });
+	if (speciesImageUrl.value) return speciesImageUrl.value;
+	if (plant.value?.id > 0) {
+		if (ownerPhoto.value?.plantId === plant.value.id && ownerPhoto.value.url) return ownerPhoto.value.url;
+		if (plant.value.avatar) return photo(plant.value);
+	}
+	return asset("ui-audit/guide-monstera.webp");
 });
 const season = computed(() => {
 	const s = guide.value?.species;
@@ -107,8 +116,12 @@ async function load() {
 	try {
 		guide.value = await speciesGuide(
 			speciesId.value || (plant.value && plant.value.id > 0 ? plant.value.speciesId : undefined),
-			plantSpecies.value || undefined
+			speciesId.value ? undefined : (plantSpecies.value || undefined)
 		);
+		photoFailedUrl.value = "";
+		ownerPhoto.value = plant.value?.id > 0 && plant.value.avatar
+			? { plantId: plant.value.id, url: photo(plant.value) }
+			: undefined;
 	} catch (e) {
 		error.value = errorMessage(e);
 	} finally {
@@ -143,7 +156,7 @@ onLoad(async (opts) => {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: #edf5ee;
+	background: var(--m-tint);
 }
 .sci {
 	font-size: 12px;
@@ -166,8 +179,8 @@ onLoad(async (opts) => {
 .tag.ai {
 	display: inline-block;
 	margin-top: 8px;
-	background: #eaf6ef;
-	color: #329e6b;
+	background: var(--m-soft);
+	color: var(--m-accent);
 }
 .section-grid {
 	display: grid;
@@ -183,7 +196,7 @@ onLoad(async (opts) => {
 	width: 40px;
 	height: 40px;
 	border-radius: 50%;
-	background: #eef8f1;
+	background: var(--m-tint);
 	display: flex;
 	flex-direction: row;
 	align-items: center;

@@ -36,11 +36,12 @@
 				@tap="open('plant-guide', 'speciesId=' + species.id + '&name=' + encodeURIComponent(species.name))"
 			>
 				<image
-					v-if="plantGuidePhoto(species.name)"
+					v-if="species.imageUrl && failedImages[species.id] !== species.imageUrl"
 					class="species-photo"
-					:src="plantGuidePhoto(species.name)"
+					:src="species.imageUrl"
 					mode="aspectFill"
 					lazy-load
+					@error="failedImages[species.id] = species.imageUrl || ''"
 				/>
 				<view v-else class="species-photo species-placeholder">
 					<MIcon name="leaf" :size="36" />
@@ -77,11 +78,11 @@ import MIcon from "@/components/MIcon.uvue";
 import { DIFFICULTY_NAMES, searchSpecies, type PlantSpecies } from "@/api/plant";
 import { open } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
-import { plantGuidePhoto } from "@/utils/plant-guide-photo";
 
 const keyword = ref("");
 const query = ref("");
 const items = ref<PlantSpecies[]>([]);
+const failedImages = ref<Record<number, string>>({});
 const page = ref(0);
 const total = ref(0);
 const loading = ref(true);
@@ -99,6 +100,7 @@ function setKeyword(value: string) {
 	searchVersion++;
 	query.value = nextQuery;
 	items.value = [];
+	failedImages.value = {};
 	page.value = 0;
 	total.value = 0;
 	error.value = "";
@@ -151,7 +153,7 @@ onUnload(() => {
 	margin: 0 0 21px;
 	padding: 0 14px;
 	gap: 10px;
-	border: 1px solid #329e6b;
+	border: 1px solid var(--m-primary);
 	border-radius: 16px;
 }
 .guide-search input {
@@ -190,7 +192,7 @@ onUnload(() => {
 	display: block;
 	width: 100%;
 	height: 132px;
-	background: #edf5ee;
+	background: var(--m-tint);
 }
 .species-placeholder {
 	display: flex;
@@ -209,9 +211,10 @@ onUnload(() => {
 	margin-top: 4px;
 	padding: 1px 10px;
 	border-radius: 12px;
-	background: #e5f3e7;
-	color: #157848;
+	background: var(--m-soft);
+	color: var(--m-strong);
 	font-size: 12px;
+	width: fit-content;
 }
 .retry,
 .more {
