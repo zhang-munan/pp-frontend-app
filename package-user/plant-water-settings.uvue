@@ -57,7 +57,7 @@
 					><switch
 						class="setting-switch"
 						:checked="autoSeason"
-						color="#43ab80"
+						:color="theme.primary"
 						aria-label="季节自适应"
 						@change="autoSeason = $event.detail.value"
 				/></view>
@@ -82,7 +82,7 @@
 					><switch
 						class="setting-switch"
 						:checked="overdue"
-						color="#43ab80"
+						:color="theme.primary"
 						aria-label="逾期提醒"
 						@change="overdue = $event.detail.value"
 				/></view>
@@ -97,6 +97,7 @@
 	</MPage>
 </template>
 <script setup lang="ts">
+import { useTheme } from "@/utils/theme";
 import { computed, ref } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
@@ -105,6 +106,7 @@ import { messageSetting } from "@/api/message";
 import { asset, photo, requireLogin, useMaoyu } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
 
+const theme = useTheme();
 const { visiblePlants, refresh } = useMaoyu();
 const id = ref(0);
 const plant = computed(() => visiblePlants.value.find((p) => p.id === id.value));
@@ -230,11 +232,12 @@ onLoad(async (opts) => {
 	font-size: 23px;
 }
 .minus {
-	background: #eef0f1;
+	background: var(--m-soft);
+	color: var(--m-accent);
 }
 .plus {
-	background: #43ad82;
-	color: #fff;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 }
 .cycle {
 	width: 32px;
@@ -263,7 +266,6 @@ onLoad(async (opts) => {
 	height: 57px;
 	border-radius: 15px;
 	margin-top: 24px;
-	background: #48ad84;
 	font-size: 17px;
 }
 </style>

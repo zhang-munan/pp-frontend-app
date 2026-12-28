@@ -71,7 +71,7 @@ const genderLabel = computed(() => {
 	height: 86px;
 	flex-shrink: 0;
 	border-radius: 50%;
-	background: #edf0ea;
+	background: var(--m-soft);
 }
 .med-pet-name {
 	display: flex;
@@ -97,7 +97,7 @@ const genderLabel = computed(() => {
 	align-items: baseline;
 	white-space: nowrap;
 }
-.med-pet-heart { color: #44a47a; font-size: 14px; }
+.med-pet-heart { color: var(--m-accent); font-size: 14px; }
 .med-pet-decoration {
 	display: flex;
 	flex-direction: row;
@@ -109,7 +109,7 @@ const genderLabel = computed(() => {
 }
 .med-pet-script {
 	padding-bottom: 3px;
-	border-bottom: 1px solid #69ae87;
+	border-bottom: 1px solid var(--m-muted);
 	color: #414b52;
 	font-family: "Kaiti SC", KaiTi, serif;
 	font-size: 10px;

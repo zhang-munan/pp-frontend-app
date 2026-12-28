@@ -9,7 +9,7 @@
 			<button
 				class="m-plain media-tile media-add"
 				@tap="add"
-				:disabled="disabled"
+				:disabled="disabled || full"
 				v-if="modelValue.length < 9 && !locked"
 			>
 				<MIcon name="camera" :size="24" />添加
@@ -49,6 +49,7 @@ import MIcon from "./MIcon.uvue";
 const props = defineProps<{
 	modelValue: Media[];
 	disabled?: boolean;
+	full?: boolean;
 	locked?: boolean;
 	optional?: boolean;
 	hint?: string;
@@ -56,6 +57,7 @@ const props = defineProps<{
 const emit = defineEmits(["update:modelValue"]);
 const playing = ref("");
 function add() {
+	if (props.disabled || props.full || props.locked) return;
 	chooseMedia(9 - props.modelValue.length, (items) =>
 		emit("update:modelValue", [...props.modelValue, ...items].slice(0, 9))
 	);
@@ -90,7 +92,7 @@ function preview(i: number) {
 	border-radius: 10px;
 	overflow: hidden;
 	position: relative;
-	background: #eef5ef;
+	background: var(--m-tint);
 }
 .media-row .media-add {
 	display: flex;
@@ -98,10 +100,10 @@ function preview(i: number) {
 	align-items: center;
 	justify-content: center;
 	gap: 5px;
-	border: 1px dashed #98b8a3;
-	color: #698473;
+	border: 1px dashed var(--m-muted);
+	color: var(--m-accent);
 	font-size: 12px;
-	background: #f7fbf8;
+	background: var(--m-tint);
 }
 .media-photo {
 	width: 100%;
@@ -111,7 +113,7 @@ function preview(i: number) {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: #30473b;
+	background: var(--m-deep);
 	color: white;
 }
 .seconds {

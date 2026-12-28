@@ -18,12 +18,13 @@ export interface AlbumItem {
 	day: string;
 	source: string;
 	duration: number;
-	poster: string;
+	poster: string | null;
 	sizeBytes: number;
 	recordId: number;
 	purpose?: string;
 }
 export interface Space {
+	storageFull?: boolean;
 	usedBytes: number;
 	totalBytes: number;
 	availableBytes: number;
@@ -49,7 +50,7 @@ export const filesOf = (data: any) => request<AlbumItem[]>({ url: base + "files"
 export const addMedia = (data: any) => request({ url: base + "add", method: "POST", data });
 export const removeMedia = (ids: number[], detach = false) =>
 	request({ url: base + "remove", method: "POST", data: { ids, detach } });
-export const isVideo = (s: string) => /\.mp4(?:[?#]|$)/i.test(s);
+export const isVideo = (s: string) => /\.(?:mp4|mov)(?:[?#]|$)/i.test(s);
 export function units(bytes: number) {
 	const n = Number(bytes || 0);
 	if (n > 0 && n < 10000) return Math.ceil(n / 1000) + " KB";
@@ -62,24 +63,31 @@ export function lengthText(s: number) {
 		String(Math.floor(s % 60)).padStart(2, "0")
 	);
 }
-export function askSpace(need: number, free: number) {
+export const storageFull = (s?: Space | null) =>
+	!!s && (s.storageFull ?? s.usedBytes >= s.totalBytes);
+export const fullNotice = "空间已满，仅可查看、下载和清理已有文件，不能新增上传。";
+export function askSpace(need: number, space: Space) {
+	const free = space.availableBytes;
+	const lifetime = space.base.plan === 2;
 	uni.showModal({
 		title: "账号空间不足",
 		content:
+			(storageFull(space) ? fullNotice : "") +
 			"本次需要 " +
 			units(need) +
 			"，可用 " +
 			units(free) +
 			"，还差 " +
-			units(need - free) +
+			units(need - free + Math.max(0, space.usedBytes - space.totalBytes)) +
 			"。已选文件会保留。",
-		confirmText: "去扩容",
-		cancelText: "其他操作",
+		confirmText: lifetime ? "管理空间" : "去扩容",
+		cancelText: lifetime ? "重新选择" : "其他操作",
 		success: (r) => {
 			if (r.confirm) {
-				open("expansion");
+				open(lifetime ? "storage" : "expansion");
 				return;
 			}
+			if (lifetime) return;
 			uni.showActionSheet({
 				itemList: ["管理空间", "重新选择"],
 				success: (action) => {
@@ -103,7 +111,7 @@ export async function uploadMedia(files: Media[]) {
 	const need = sizes.reduce((a, b) => a + b, 0);
 	const space = await summary();
 	if (space && need > space.availableBytes) {
-		askSpace(need, space.availableBytes);
+		askSpace(need, space);
 		throw new Error("账号空间不足");
 	}
 	const slots = await request<number[]>({
@@ -127,6 +135,32 @@ export async function uploadMedia(files: Media[]) {
 	}
 	return files.map((p) => p.remote);
 }
+export function download(item: AlbumItem) {
+	// #ifdef H5
+	const a = document.createElement("a");
+	a.href = item.url;
+	a.download = "";
+	a.target = "_blank";
+	a.rel = "noopener";
+	a.click();
+	// #endif
+	// #ifdef MP-WEIXIN
+	const fail = () => uni.showToast({ title: "保存失败，请检查相册权限", icon: "none" });
+	uni.downloadFile({
+		url: item.url,
+		fail,
+		success: (r) => {
+			const opts = {
+				filePath: r.tempFilePath,
+				success: () => uni.showToast({ title: "已保存" }),
+				fail
+			};
+			if (item.duration) uni.saveVideoToPhotosAlbum(opts);
+			else uni.saveImageToPhotosAlbum(opts);
+		}
+	});
+	// #endif
+}
 export function chooseMedia(count: number, done: (items: Media[]) => void) {
 	const add = (items: Media[]) => {
 		const err = items.find(
@@ -142,30 +176,32 @@ export function chooseMedia(count: number, done: (items: Media[]) => void) {
 		}
 		done(items.slice(0, count));
 	};
-	// #ifdef MP-WEIXIN
-	uni.chooseMedia({
-		count,
-		mediaType: ["image", "video"],
-		maxDuration: 60,
-		sizeType: ["compressed"],
-		success: (r) =>
-			add(
-				r.tempFiles.map((f) => ({
-					src: f.tempFilePath,
-					remote: "",
-					video: f.fileType === "video" || r.type === "video",
-					poster: f.thumbTempFilePath,
-					duration: Math.ceil(f.duration || 0),
-					size: f.size
-				}))
-			)
-	});
-	// #endif
-	// #ifndef MP-WEIXIN
 	uni.showActionSheet({
 		itemList: ["选择照片", "选择视频"],
 		success: (r) => {
-			if (!r.tapIndex)
+			// 同一次选择共用压缩设置，分开选取以保留原视频和照片压缩策略。
+			const video = r.tapIndex === 1;
+			// #ifdef MP-WEIXIN
+			uni.chooseMedia({
+				count,
+				mediaType: video ? ["video"] : ["image"],
+				maxDuration: 60,
+				sizeType: video ? ["original"] : ["compressed"],
+				success: (r) =>
+					add(
+						r.tempFiles.map((f) => ({
+							src: f.tempFilePath,
+							remote: "",
+							video,
+							poster: f.thumbTempFilePath,
+							duration: Math.ceil(f.duration || 0),
+							size: f.size
+						}))
+					)
+			});
+			// #endif
+			// #ifndef MP-WEIXIN
+			if (!video)
 				uni.chooseImage({
 					count,
 					sizeType: ["compressed"],
@@ -181,7 +217,7 @@ export function chooseMedia(count: number, done: (items: Media[]) => void) {
 			else
 				uni.chooseVideo({
 					maxDuration: 60,
-					compressed: true,
+					compressed: false,
 					success: (res) =>
 						add([
 							{
@@ -194,7 +230,7 @@ export function chooseMedia(count: number, done: (items: Media[]) => void) {
 							}
 						])
 				});
+			// #endif
 		}
 	});
-	// #endif
 }

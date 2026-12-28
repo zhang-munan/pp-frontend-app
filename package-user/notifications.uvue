@@ -220,9 +220,9 @@ onReachBottom(loadMore);
 	border-bottom: 2px solid transparent;
 }
 .tab.active {
-	color: #2f7d58;
+	color: var(--m-accent);
 	font-weight: 600;
-	border-bottom-color: #2f7d58;
+	border-bottom-color: var(--m-accent);
 }
 .tab-count {
 	font-size: 11px;
@@ -234,8 +234,8 @@ onReachBottom(loadMore);
 }
 .read-all {
 	font-size: 13px;
-	color: #2f7d58;
-	background: #edf7f0;
+	color: var(--m-accent);
+	background: var(--m-soft);
 	border-radius: 14px;
 	padding: 5px 12px;
 }
@@ -250,7 +250,7 @@ onReachBottom(loadMore);
 	width: 64px;
 	height: 64px;
 	border-radius: 12px;
-	background: #edf7f0;
+	background: var(--m-soft);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -290,7 +290,7 @@ onReachBottom(loadMore);
 	margin-top: 8px;
 	padding: 6px;
 	border-radius: 10px;
-	background: #f6f8f5;
+	background: var(--m-tint);
 }
 .product image {
 	width: 40px;

@@ -50,7 +50,9 @@
 			>
 			<view class="mosaic">
 				<view class="square" v-for="item in g.items" :key="item.id" @tap="tapItem(item)">
+					<view v-if="item.duration && !item.poster" class="photo video-tile">▶</view>
 					<image
+						v-else
 						class="photo"
 						:src="item.poster || item.url"
 						mode="aspectFill"
@@ -84,7 +86,7 @@
 			加载更多
 		</button>
 		<view class="m-note" v-if="total">{{ total - videos }} 张照片 · {{ videos }} 段视频</view>
-		<view class="album-gap" />
+		<view class="album-gap" :class="{ 'full-gap': storageFull(space) }" />
 		<view v-if="!readonly" class="album-footer">
 			<view v-if="selecting" class="m-between"
 				><button class="m-plain m-link" @tap="cancelSelect">取消</button
@@ -98,7 +100,12 @@
 				</button></view
 			>
 			<template v-else
-				><SpaceMeter :space="space" /><button
+				><SpaceMeter :space="space" />
+				<button v-if="storageFull(space)" class="m-button full album-action" @tap="open('storage')">
+					管理空间
+				</button>
+				<button
+					v-else
 					class="m-button full album-action"
 					@tap="upload"
 				>
@@ -115,7 +122,7 @@
 				v-if="current.duration"
 				class="movie"
 				:src="current.url"
-				:poster="current.poster"
+				:poster="current.poster || ''"
 				controls
 				autoplay
 			/>
@@ -150,6 +157,8 @@
 import { ref, computed } from "vue";
 import {
 	pageOf,
+	download,
+	storageFull,
 	summary,
 	removeMedia,
 	units,
@@ -331,32 +340,6 @@ function record(item: AlbumItem) {
 				Number(readonly.value)
 		);
 }
-function download(item: AlbumItem) {
-	// #ifdef H5
-	const a = document.createElement("a");
-	a.href = item.url;
-	a.download = "";
-	a.target = "_blank";
-	a.rel = "noopener";
-	a.click();
-	// #endif
-	// #ifdef MP-WEIXIN
-	const fail = () => uni.showToast({ title: "保存失败，请检查相册权限", icon: "none" });
-	uni.downloadFile({
-		url: item.url,
-		fail,
-		success: (r) => {
-			const opts = {
-				filePath: r.tempFilePath,
-				success: () => uni.showToast({ title: "已保存" }),
-				fail
-			};
-			if (item.duration) uni.saveVideoToPhotosAlbum(opts);
-			else uni.saveImageToPhotosAlbum(opts);
-		}
-	});
-	// #endif
-}
 function remove(ids: number[]) {
 	const linked = list.value.some((i) => ids.includes(i.id) && i.recordId);
 	const bytes = list.value
@@ -421,7 +404,7 @@ onReachBottom(() => {
 }
 .album-tabs .album-tab.current {
 	font-weight: 600;
-	color: #179862;
+	color: var(--m-accent);
 }
 .album-tab.current::before {
 	content: "";
@@ -431,12 +414,12 @@ onReachBottom(() => {
 	width: 76%;
 	height: 3px;
 	border-radius: 4px;
-	background: #28a872;
+	background: var(--m-primary);
 }
 .album-tabs .choose-source,
 .day .select-day {
 	font-size: 13px;
-	color: #557266;
+	color: var(--m-accent);
 }
 .day {
 	margin-bottom: 17px;
@@ -456,7 +439,7 @@ onReachBottom(() => {
 	position: relative;
 	overflow: hidden;
 	border-radius: 10px;
-	background: #e8efe9;
+	background: var(--m-soft);
 }
 .photo {
 	width: 100%;
@@ -464,6 +447,14 @@ onReachBottom(() => {
 	position: absolute;
 	top: 0;
 	left: 0;
+}
+.video-tile {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--m-deep);
+	color: white;
+	font-size: 26px;
 }
 .origin,
 .runtime {
@@ -497,7 +488,7 @@ onReachBottom(() => {
 	justify-content: center;
 }
 .chosen {
-	background: #289d67;
+	background: var(--m-primary);
 }
 .album-footer {
 	position: fixed;
@@ -518,6 +509,9 @@ onReachBottom(() => {
 .album-gap {
 	height: 160px;
 }
+.album-gap.full-gap {
+	height: 220px;
+}
 .album-action {
 	margin-top: 16px;
 }
@@ -525,6 +519,11 @@ onReachBottom(() => {
 	margin: 10px auto;
 }
 .empty-album {
+	/* #ifdef MP-WEIXIN */
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	/* #endif */
 	padding: 90px 0 40px;
 	text-align: center;
 }
@@ -545,7 +544,7 @@ onReachBottom(() => {
 	max-width: 480px;
 	z-index: 30;
 	padding: 0 15px;
-	background: #fafaf7;
+	background: var(--m-page-bg);
 	overflow: auto;
 	box-sizing: border-box;
 }

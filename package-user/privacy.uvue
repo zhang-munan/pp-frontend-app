@@ -26,8 +26,10 @@
 				@tap="open('legal-document', 'type=user_agreement')"
 			>
 				<text>用户协议</text><MIcon name="chevron" color="muted" :size="16" /></button
-			><button class="m-plain m-menu-row" @tap="exportData">
+			><!-- 数据导出暂隐藏（待后续版本开放，勿删）
+			<button class="m-plain m-menu-row" @tap="exportData">
 				<text>导出我的数据</text><MIcon name="chevron" color="muted" :size="16" /></button
+			-->
 		></view>
 		<view v-if="!guest" class="m-card danger-card"
 			><button class="m-plain m-menu-row" @tap="sheet = true">
@@ -68,7 +70,7 @@ const permissions = [
 		icon: "camera",
 		name: "相机",
 		desc: "用于拍摄宠物和植物，进行识别。",
-		detail: "仅在你主动拍照建档、记录成长或拍照问诊时调用相机，照片会上传到你的账号用于展示和 AI 识别，不会用于其他用途。"
+		detail: "仅在你主动拍照建档、记录成长时调用相机，照片会上传到你的账号用于展示，不会用于其他用途。"
 	},
 	{
 		key: "album",
@@ -152,7 +154,7 @@ function confirmLogoff() {
 	width: 42px;
 	height: 42px;
 	border-radius: 50%;
-	background: #e6f3ec;
+	background: var(--m-soft);
 	display: flex;
 	align-items: center;
 	justify-content: center;

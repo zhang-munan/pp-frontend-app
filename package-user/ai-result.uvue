@@ -322,10 +322,10 @@ onLoad((opts) => {
 <style scoped>
 .pet-result-photo { width: 100%; height: 278px; border-radius: 15px; margin-bottom: 12px; }
 .pet-candidate.m-plain { background: #fff; width: 100%; gap: 11px; text-align: left; border: 1px solid #edf0ec; border-radius: 11px; padding: 9px; margin-bottom: 8px; min-height: 57px; }
-.pet-candidate.selected { background: #edf8f1; border-color: #48aa7b; }
-.pet-candidate-icon { width: 39px; height: 39px; border-radius: 9px; background: #e8f4ec; align-items: center; justify-content: center; }
+.pet-candidate.selected { background: var(--m-tint); border-color: var(--m-primary); }
+.pet-candidate-icon { width: 39px; height: 39px; border-radius: 9px; background: var(--m-soft); align-items: center; justify-content: center; }
 .candidate-radio { width: 18px; height: 18px; border: 1px solid #a5b4a9; border-radius: 100%; flex-shrink: 0; }
-.selected .candidate-radio { background: #48aa7b; border: 3px solid #fff; outline: 1px solid #48aa7b; }
+.selected .candidate-radio { background: var(--m-primary); border: 3px solid #fff; outline: 1px solid var(--m-primary); }
 .pet-disclaimer { gap: 8px; background: #f0f2f1; color: #69756e; font-size: 12px; }
 .hero {
 	display: flex;
@@ -355,15 +355,15 @@ onLoad((opts) => {
 	font-size: 11px;
 	padding: 2px 8px;
 	border-radius: 10px;
-	background: #eaf6ef;
-	color: #329e6b;
+	background: var(--m-soft);
+	color: var(--m-accent);
 	margin: 4px 0 0 6px;
 }
 .leaf-badge {
 	width: 30px;
 	height: 30px;
 	border-radius: 50%;
-	background: #eaf6ef;
+	background: var(--m-soft);
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -381,7 +381,7 @@ onLoad((opts) => {
 	flex-direction: column;
 	align-items: center;
 	gap: 4px;
-	background: #f6f8f4;
+	background: var(--m-tint);
 	border-radius: 12px;
 	padding: 10px 4px;
 }
@@ -401,7 +401,7 @@ onLoad((opts) => {
 	flex-direction: column;
 	align-items: flex-start;
 	text-align: left;
-	border: 1px solid #edf0ea;
+	border: 1px solid var(--m-soft);
 	border-radius: 12px;
 	padding: 10px;
 	gap: 4px;
@@ -429,7 +429,7 @@ onLoad((opts) => {
 	color: #d9534f;
 }
 .quote {
-	background: #f1f8f2;
+	background: var(--m-tint);
 	border-radius: 12px;
 	padding: 10px;
 	font-size: 13px;
@@ -438,7 +438,7 @@ onLoad((opts) => {
 }
 .item {
 	gap: 12px;
-	background: #f6f8f4;
+	background: var(--m-tint);
 	border-radius: 12px;
 	padding: 12px;
 	margin-top: 10px;
@@ -446,13 +446,13 @@ onLoad((opts) => {
 }
 .item.outline {
 	background: #fff;
-	border: 1px solid #edf0ea;
+	border: 1px solid var(--m-soft);
 }
 .item-icon {
 	width: 40px;
 	height: 40px;
 	border-radius: 50%;
-	background: #eaf6ef;
+	background: var(--m-soft);
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -463,8 +463,8 @@ onLoad((opts) => {
 	width: 28px;
 	height: 28px;
 	border-radius: 50%;
-	background: #48aa7b;
-	color: #fff;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 	font-weight: 600;
 	display: flex;
 	flex-direction: row;

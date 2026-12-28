@@ -165,15 +165,15 @@ function preview(urls: string[]) {
 	padding: 6px 14px;
 	min-height: 32px;
 	border-radius: 18px;
-	background: #e3f1eb;
-	color: #23775d;
+	background: var(--m-soft);
+	color: var(--m-strong);
 	font-size: 13px;
 	font-weight: 600;
 }
 .visit-caret {
 	width: 0;
 	height: 0;
-	border-top: 5px solid #397f6a;
+	border-top: 5px solid var(--m-accent);
 	border-right: 4px solid transparent;
 	border-left: 4px solid transparent;
 }
@@ -225,7 +225,7 @@ function preview(urls: string[]) {
 }
 .visit-cost {
 	flex-shrink: 0;
-	color: #29775f;
+	color: var(--m-accent);
 	font-size: 17px;
 	font-weight: 700;
 }
@@ -234,8 +234,8 @@ function preview(urls: string[]) {
 	height: 7px;
 	margin: 0 3px 0 1px;
 	flex-shrink: 0;
-	border-right: 1.5px solid #828a97;
-	border-top: 1.5px solid #828a97;
+	border-right: 1.5px solid var(--m-accent);
+	border-top: 1.5px solid var(--m-accent);
 	transform: rotate(45deg);
 }
 .visit-chevron-open { transform: rotate(135deg); }
@@ -245,8 +245,8 @@ function preview(urls: string[]) {
 	margin-top: 2px;
 	border-radius: 8px;
 	padding: 3px 9px;
-	background: #e8f4ee;
-	color: #28775f;
+	background: var(--m-soft);
+	color: var(--m-accent);
 	font-size: 11px;
 }
 .visit-description {
@@ -267,7 +267,7 @@ function preview(urls: string[]) {
 	width: 71px;
 	height: 59px;
 	border-radius: 6px;
-	background: #edf1ee;
+	background: var(--m-tint);
 }
 .visit-attachment-fallback {
 	display: flex;
@@ -286,9 +286,6 @@ function preview(urls: string[]) {
 .visit-footer .visit-add {
 	min-height: 50px;
 	border-radius: 26px;
-	background: #47a67e;
-	border-color: #47a67e;
-	color: #fff;
 	gap: 9px;
 	font-size: 16px;
 }

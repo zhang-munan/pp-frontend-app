@@ -155,7 +155,7 @@ onShow(() => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	background: linear-gradient(120deg, #e3f2e8, #f4f9f1);
+	background: linear-gradient(120deg, var(--m-soft), var(--m-tint));
 	border-radius: 16px;
 	padding: 16px;
 	margin-bottom: 12px;
@@ -189,7 +189,7 @@ onShow(() => {
 	background: #fff8ec;
 }
 .buddy.plant {
-	background: #eff7f1;
+	background: var(--m-tint);
 }
 .buddy-photo {
 	width: 64px;
@@ -200,7 +200,7 @@ onShow(() => {
 .row {
 	gap: 10px;
 	padding: 10px 12px;
-	background: #f6f8f5;
+	background: var(--m-tint);
 	border-radius: 10px;
 	margin-top: 8px;
 }
@@ -208,7 +208,7 @@ onShow(() => {
 	width: 30px;
 	height: 30px;
 	border-radius: 50%;
-	background: #48aa7b;
+	background: var(--m-primary);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -223,7 +223,7 @@ onShow(() => {
 	justify-content: center;
 }
 .up-icon.plant {
-	background: #e3f2e8;
+	background: var(--m-soft);
 }
 .remark {
 	max-width: 120px;

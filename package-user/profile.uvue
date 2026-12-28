@@ -146,7 +146,7 @@ onShow(async () => {
 	width: 26px;
 	height: 26px;
 	border-radius: 50%;
-	background: #48aa7b;
+	background: var(--m-primary);
 	border: 2px solid #fff;
 	display: flex;
 	align-items: center;

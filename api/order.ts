@@ -138,9 +138,10 @@ function wxLoginCode(): Promise<string> {
       success: (res) => resolve(res.code),
       fail: () => resolve('')
     })
-    return
     // #endif
+    // #ifndef MP-WEIXIN
     resolve('')
+    // #endif
   })
 }
 
@@ -167,9 +168,10 @@ function requestWxPayment(params: WxPayParams): Promise<void> {
         reject(new Error(reason.includes('cancel') ? '已取消支付' : reason || '微信支付失败，请重试'))
       }
     })
-    return
     // #endif
+    // #ifndef MP-WEIXIN
     reject(new Error('请在微信小程序中完成支付'))
+    // #endif
   })
 }
 

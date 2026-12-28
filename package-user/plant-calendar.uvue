@@ -148,7 +148,7 @@ import {
 } from "@/api/plant";
 import { useMaoyu, photo, open, login, dateKey, asset } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
-const COLORS = ["#48aa7b", "#f0b429", "#b07a55", "#8b8ff0", "#9aa39d", "#f08a3c"];
+const COLORS = ["var(--m-accent)", "#f0b429", "#b07a55", "#8b8ff0", "#9aa39d", "#f08a3c"];
 const legendNames: Record<number, string> = { 0: "water", 1: "fertilize", 2: "repot", 5: "sun" };
 const legendIcon = (t: number) => asset("care-design/calendar-" + legendNames[t] + ".webp");
 const failedPhotos = ref<Record<number, boolean>>({});
@@ -293,7 +293,7 @@ onShow(async () => {
 	height: 30px;
 	min-height: 30px;
 	border-radius: 50%;
-	background: #f0f1f2;
+	background: var(--m-soft);
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -334,12 +334,12 @@ onShow(async () => {
 	font-size: 14px;
 }
 .day.today {
-	color: #329e6b;
+	color: var(--m-accent);
 	font-weight: 650;
 }
 .day.selected {
-	background: #48aa7b;
-	color: #fff;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 }
 .dots {
 	display: flex;
@@ -363,7 +363,7 @@ onShow(async () => {
 	flex-direction: row;
 	justify-content: space-between;
 	gap: 5px;
-	border-top: 1px solid #edf0ea;
+	border-top: 1px solid var(--m-soft);
 	margin-top: 10px;
 	padding-top: 11px;
 	font-size: 12px;

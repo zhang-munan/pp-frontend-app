@@ -184,7 +184,7 @@ onShow(async () => {
 	display: flex;
 	flex-direction: row;
 	align-items: center;
-	background: linear-gradient(120deg, #e3f2e8, #f4f9f1);
+	background: linear-gradient(120deg, var(--m-soft), var(--m-tint));
 	border-radius: 16px;
 	position: relative;
 	min-height: 118px;
@@ -237,8 +237,8 @@ onShow(async () => {
 	color: #6d726e;
 }
 .tag.owner {
-	background: #e3f3ea;
-	color: #2f8f5b;
+	background: var(--m-soft);
+	color: var(--m-accent);
 }
 .share-grid {
 	display: grid;

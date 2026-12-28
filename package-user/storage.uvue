@@ -2,10 +2,10 @@
 	<MPage title="管理空间" back layout="storage-view">
 		<view v-if="error" class="m-error" @tap="load">{{ error }} · 重试</view>
 		<template v-if="space">
-			<view class="m-card over" v-if="account.usedBytes > account.totalBytes"
+			<view class="m-card over" v-if="storageFull(account)"
 				><view class="m-name"
-					>已超出 {{ units(account.usedBytes - account.totalBytes) }}</view
-				>暂停新增上传，仍可查看、下载和清理原文件，继续文字打卡。</view
+					>{{ account.usedBytes > account.totalBytes ? "已超出 " + units(account.usedBytes - account.totalBytes) : "空间已满" }}</view
+				>仅可查看、下载和清理已有文件，不能新增上传。文字打卡不受影响。</view
 			>
 			<view class="m-card">
 				<view class="m-between"
@@ -43,8 +43,9 @@
 				>
 				<view class="m-between"
 					><text>剩余 {{ units(account.availableBytes) }}</text
-					><button class="m-button small" @tap="open('expansion')">单独扩容</button></view
+					><button v-if="account.base.plan !== 2" class="m-button small" @tap="open('expansion')">单独扩容</button></view
 				>
+				<view v-if="account.base.plan === 2" class="m-sub">终身卡不支持叠加购买扩容包。</view>
 				<view v-if="account.reservedBytes" class="m-sub"
 					>上传预留 {{ units(account.reservedBytes) }}</view
 				>
@@ -61,6 +62,7 @@
 				<view class="m-sub plan-info">{{ p.expireTime }} 到期 · 不自动续费</view>
 			</view>
 			<view v-if="!account.packs.length" class="m-sub">当前没有生效中的扩容包</view>
+			<view v-else class="m-sub help">各包到期即收回对应额度。超额时仅可查看、下载和清理已有文件，不能新增上传。</view>
 			<view class="m-between section"
 				><text class="m-heading">空间用量</text
 				><text class="m-sub">按占用大小排序</text></view
@@ -80,7 +82,7 @@
 									? "宠物"
 									: row.kind === "plant"
 										? "植物"
-										: "头像、问诊、反馈等"
+										: "头像、反馈等"
 							}}
 							· {{ row.fileCount }} 项</view
 						></view
@@ -108,7 +110,7 @@
 import { ref, computed } from "vue";
 import MPage from "@/components/MPage.uvue";
 import MIcon from "@/components/MIcon.uvue";
-import { summary, units, type Space } from "@/api/album";
+import { summary, units, storageFull, type Space } from "@/api/album";
 import { open } from "@/composables/maoyu";
 import { PLAN_NAMES } from "@/api/order";
 import { shortYuan } from "@/utils/money";
@@ -134,7 +136,7 @@ const stats = computed(() => {
 		return {
 			label,
 			bytes,
-			color: ["#48b182", "#f2b454", "#91afcf"][i],
+			color: ["var(--m-accent)", "#f2b454", "#91afcf"][i],
 			width: (100 * bytes) / Math.max(s.totalBytes, s.usedBytes, 1) + "%"
 		};
 	});
@@ -172,7 +174,7 @@ onShow(load);
 	flex-direction: row;
 	overflow: hidden;
 	border-radius: 5px;
-	background: #edf2ee;
+	background: var(--m-line);
 	margin-top: 10px;
 }
 .tags {
@@ -204,8 +206,8 @@ onShow(load);
 	margin: 10px 0 22px;
 }
 .upsell {
-	background: #fff5dc;
-	color: #815914;
+	background: var(--m-soft);
+	color: var(--m-strong);
 	padding: 20px;
 	border-radius: 15px;
 }

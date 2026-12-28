@@ -38,7 +38,7 @@ const src = computed(() => {
 	width: 95px;
 	height: 95px;
 	border-radius: 50%;
-	background: #edf0ea;
+	background: var(--m-soft);
 }
 .deworm-pet-name {
 	font-size: 19px;
@@ -59,7 +59,7 @@ const src = computed(() => {
 .deworm-heart {
 	margin-left: 4px;
 	font-size: 15px;
-	color: #39a974;
+	color: var(--m-accent);
 }
 .form-pet {
 	gap: 14px;

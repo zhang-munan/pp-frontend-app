@@ -22,11 +22,16 @@
 				>
 					<MIcon name="settings" color="amber" /><text>隐私政策</text
 					><MIcon name="chevron" color="muted" :size="16" /></button
-				><button class="m-plain m-menu-row" @tap="open('legal-document', 'type=ai_notice')">
+				><!-- AI 说明暂隐藏（待备案完成后再开启，勿删）
+				<button class="m-plain m-menu-row" @tap="open('legal-document', 'type=ai_notice')">
 					<MIcon name="chat" /><text>AI 使用说明</text
-					><MIcon name="chevron" color="muted" :size="16" /></button></view
+					><MIcon name="chevron" color="muted" :size="16" /></button
+				-->
+			</view
+			><!-- AI 免责说明暂隐藏（待备案完成后再开启，勿删）
 			><view class="m-sub about-note"
 				>AI 建议仅供参考。<view>不替代专业的医疗、营养或其他专业意见。</view></view
+			-->
 			><image
 				class="about-footer"
 				:src="asset('mine-design/about-footer.webp')"
@@ -186,10 +191,11 @@ const questions = [
 		title: "如何共享档案？",
 		answer: "在「我的 - 家庭共享」中生成邀请，发送给家人。家人接受后可以查看你的宠物与植物档案（只读），你可以随时移除成员。"
 	},
-	{
-		title: "AI 的建议可靠吗？",
-		answer: "智慧助手会结合你的档案给出参考建议，但不能替代兽医或专业人士。宠物出现急症时请立即就医。"
-	},
+	// AI 相关 FAQ 暂隐藏（待备案完成后再开启，勿删）
+	// {
+	// 	title: "AI 的建议可靠吗？",
+	// 	answer: "智慧助手会结合你的档案给出参考建议，但不能替代兽医或专业人士。宠物出现急症时请立即就医。"
+	// },
 	{
 		title: "如何删除我的数据？",
 		answer: "在「设置 - 隐私与数据」中可以删除全部个人数据或注销账号，删除后无法恢复，建议先导出需要的记录。"
@@ -332,7 +338,7 @@ onLoad((o) => {
 	justify-content: center;
 }
 .reply {
-	background: #f2f8f4;
+	background: var(--m-tint);
 	border-radius: 10px;
 	padding: 10px 12px;
 	margin-top: 10px;
@@ -351,7 +357,7 @@ onLoad((o) => {
 .about-name {
 	font-size: 30px;
 	font-weight: 700;
-	color: #2f4a35;
+	color: var(--m-ink);
 	letter-spacing: 4px;
 }
 .version {
@@ -400,8 +406,8 @@ onLoad((o) => {
 	flex: 1;
 }
 .feedback-card .m-choice.selected {
-	background: #4ba781;
-	color: #fff;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 }
 .feedback-card .m-textarea {
 	width: 100%;

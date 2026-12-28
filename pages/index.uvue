@@ -191,6 +191,7 @@
 					</button></view
 				></view
 			>
+			<!-- AI 入口暂隐藏（待备案完成后再开启，勿删）
 			<button class="m-banner m-plain ai-entry" @tap="open('ask')">
 				<image
 					class="ai-entry-art"
@@ -200,6 +201,7 @@
 				<text class="m-grow">养护问题，问问智慧助手</text>
 				<view class="ai-entry-chevron" />
 			</button>
+			-->
 		</template>
 		<MTabbar :active="0" /><view v-if="undoMessage" class="m-undo"
 			><text>{{ undoMessage }}</text
@@ -347,7 +349,7 @@ onShow(refresh);
 	display: flex;
 	flex-direction: column;
 	padding-bottom: var(--tabbar-height);
-	background: #f8f8f4;
+	background: var(--m-page-bg);
 }
 .guest-hero {
 	position: relative;
@@ -374,7 +376,7 @@ onShow(refresh);
 	gap: 4px;
 	align-self: flex-start;
 	border-radius: 16px;
-	background: #e8f0e7;
+	background: var(--m-soft);
 	padding: 3px 8px;
 	margin-bottom: 6px;
 }
@@ -382,7 +384,7 @@ onShow(refresh);
 	text-align: center;
 	font-size: 25px;
 	font-weight: 700;
-	color: #25936b;
+	color: var(--m-accent);
 }
 .guest-copy text {
 	font-size: 13px;
@@ -448,7 +450,7 @@ onShow(refresh);
 	top: 4px;
 	width: 7px;
 	height: 7px;
-	background: #48aa7b;
+	background: var(--m-primary);
 	border-radius: 50%;
 }
 .today-card {
@@ -509,8 +511,8 @@ onShow(refresh);
 	gap: 12px;
 	text-align: left;
 	font-size: 14px;
-	background: #e9f2ea;
-	color: #16693e;
+	background: var(--m-soft);
+	color: var(--m-strong);
 	margin: 12px 0 0;
 }
 .ai-entry-art {
@@ -522,8 +524,8 @@ onShow(refresh);
 	width: 8px;
 	height: 8px;
 	margin-right: 1px;
-	border-top: 1.5px solid #16693e;
-	border-right: 1.5px solid #16693e;
+	border-top: 1.5px solid var(--m-strong);
+	border-right: 1.5px solid var(--m-strong);
 	transform: rotate(45deg);
 	flex-shrink: 0;
 }

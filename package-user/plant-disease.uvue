@@ -38,13 +38,15 @@
 				>以上为常见情况的处理建议，情况严重时请咨询专业园艺人士</view
 			></template
 		>
-		<view v-else class="m-card m-empty">急救知识整理中，可以先问问智慧助手</view>
+		<view v-else class="m-card m-empty">急救知识整理中，敬请期待</view>
+		<!-- AI 入口暂隐藏（待备案完成后再开启，勿删）
 		<button
 			class="m-button full"
 			@tap="open('ask', 'mode=diagnose' + (plantId > 0 ? '&plantId=' + plantId : ''))"
 		>
 			<MIcon name="camera" color="white" :size="20" />拍照问问助手
 		</button>
+		-->
 	</MPage>
 </template>
 <script setup lang="ts">
@@ -108,9 +110,9 @@ onLoad(async (opts) => {
 	border-radius: 22px;
 }
 .tab-row .m-choice.selected {
-	background: #48aa7b;
-	color: #fff;
-	border-color: #48aa7b;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
+	border-color: var(--m-primary);
 }
 .intro {
 	display: flex;
@@ -130,7 +132,7 @@ onLoad(async (opts) => {
 }
 .hint {
 	margin-top: 8px;
-	color: #329e6b;
+	color: var(--m-accent);
 }
 .step {
 	gap: 12px;
@@ -140,8 +142,8 @@ onLoad(async (opts) => {
 	width: 30px;
 	height: 30px;
 	border-radius: 50%;
-	background: #48aa7b;
-	color: #fff;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 	font-weight: 600;
 	display: flex;
 	flex-direction: row;

@@ -1,5 +1,9 @@
 <template>
-	<view class="phone-login" :style="{ '--login-unit': unit + 'px' }">
+	<view
+		class="phone-login"
+		:class="'theme-' + theme.key"
+		:style="{ '--login-unit': unit + 'px', '--m-primary': theme.primary }"
+	>
 		<view class="login-header">
 			<button class="login-back" aria-label="返回" @tap="back">
 				<view class="back-chevron" />
@@ -141,6 +145,7 @@
 	</view>
 </template>
 <script setup lang="ts">
+import { useTheme } from "@/utils/theme";
 import { ref, onUnmounted } from "vue";
 import { useStore } from "@/.cool";
 import { legalContent } from "@/api/legal";
@@ -149,6 +154,7 @@ import { asset, open } from "@/composables/maoyu";
 import { errorMessage } from "@/utils/error";
 import { useSmsMode } from "@/composables/sms-mode";
 
+const theme = useTheme();
 const { useRealCode, modeReady, modeError, loadSmsMode } = useSmsMode();
 onLoad(loadSmsMode);
 
@@ -312,7 +318,7 @@ onUnmounted(() => clearInterval(timer));
 	margin: 0 auto;
 	padding-top: calc(872 * var(--login-unit));
 	overflow: hidden;
-	background: #fafaf8;
+	background: var(--m-page-bg);
 	color: #14161e;
 	font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
 }
@@ -363,11 +369,12 @@ onUnmounted(() => clearInterval(timer));
 .back-chevron {
 	width: calc(26 * var(--login-unit));
 	height: calc(26 * var(--login-unit));
-	border-left: calc(3 * var(--login-unit)) solid #14161e;
-	border-bottom: calc(3 * var(--login-unit)) solid #14161e;
+	border-left: calc(3 * var(--login-unit)) solid var(--m-ink);
+	border-bottom: calc(3 * var(--login-unit)) solid var(--m-ink);
 	transform: rotate(45deg);
 }
 .header-title {
+	color: var(--m-ink);
 	font-size: calc(42 * var(--login-unit));
 	font-weight: 700;
 	line-height: 1.4;
@@ -455,8 +462,8 @@ onUnmounted(() => clearInterval(timer));
 .country-chevron {
 	width: calc(10 * var(--login-unit));
 	height: calc(10 * var(--login-unit));
-	border-right: calc(2.5 * var(--login-unit)) solid #79797d;
-	border-bottom: calc(2.5 * var(--login-unit)) solid #79797d;
+	border-right: calc(2.5 * var(--login-unit)) solid var(--m-accent);
+	border-bottom: calc(2.5 * var(--login-unit)) solid var(--m-accent);
 	transform: translateY(-25%) rotate(45deg);
 }
 .login-input {
@@ -484,14 +491,14 @@ onUnmounted(() => clearInterval(timer));
 	margin-right: calc(1 * var(--login-unit));
 	border-left: 1px solid #bfc3ca;
 	border-radius: 0;
-	color: #16865e;
+	color: var(--m-accent);
 	font-size: calc(27 * var(--login-unit));
 	font-weight: 600;
 	line-height: calc(34 * var(--login-unit));
 	white-space: nowrap;
 }
 .send-code[disabled] {
-	color: #8caaa0;
+	color: var(--m-muted);
 	background: transparent;
 }
 .login-agreement {
@@ -520,11 +527,11 @@ onUnmounted(() => clearInterval(timer));
 	justify-content: center;
 }
 .check-circle.checked {
-	background: #219563;
-	border-color: #219563;
+	background: var(--m-primary);
+	border-color: var(--m-primary);
 }
 .check-circle text {
-	color: #fff;
+	color: var(--m-on-primary);
 	font-size: calc(26 * var(--login-unit));
 	line-height: 1;
 }
@@ -541,7 +548,7 @@ onUnmounted(() => clearInterval(timer));
 .legal-link {
 	margin-left: calc(12 * var(--login-unit));
 	border-radius: 0;
-	color: #159663;
+	color: var(--m-accent);
 	text-decoration: underline;
 	text-underline-offset: calc(3 * var(--login-unit));
 }
@@ -566,14 +573,14 @@ onUnmounted(() => clearInterval(timer));
 .login-submit {
 	margin-top: calc(20 * var(--login-unit));
 	height: calc(96 * var(--login-unit));
-	background: #218f66;
-	color: #fff;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 	font-size: calc(34 * var(--login-unit));
 	font-weight: 600;
 }
 .login-submit[disabled] {
-	background: #bfd2c8;
-	color: #fff;
+	background: var(--m-line);
+	color: var(--m-strong);
 }
 .login-browse {
 	margin-top: calc(16 * var(--login-unit));
@@ -647,7 +654,7 @@ onUnmounted(() => clearInterval(timer));
 	flex-shrink: 0;
 	width: 100px;
 	height: 44px;
-	color: #16865e;
+	color: var(--m-accent);
 	font-size: 13px;
 }
 .captcha-image image {
@@ -667,12 +674,12 @@ onUnmounted(() => clearInterval(timer));
 	margin-top: 20px;
 	height: 44px;
 	border-radius: 22px;
-	background: #218f66;
-	color: #fff;
+	background: var(--m-primary);
+	color: var(--m-on-primary);
 	font-size: 16px;
 }
 .captcha-submit[disabled] {
-	background: #bfd2c8;
-	color: #fff;
+	background: var(--m-line);
+	color: var(--m-strong);
 }
 </style>

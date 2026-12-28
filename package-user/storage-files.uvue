@@ -3,7 +3,9 @@
 		<view class="m-sub intro">按文件大小排列。删除前请先保存需要的文件。</view>
 		<view class="m-card" v-for="(item, i) in list" :key="i">
 			<view class="m-row">
+				<view v-if="item.duration && !item.poster" class="pic video-tile" @tap="preview(item)">▶</view>
 				<image
+					v-else
 					class="pic"
 					:src="item.poster || item.url"
 					mode="aspectFill"
@@ -14,6 +16,7 @@
 						>{{ item.duration ? "视频" : "照片" }} · {{ units(item.sizeBytes) }}</view
 					><view class="m-sub">{{ item.day || "" }} {{ source(item) }}</view></view
 				>
+				<button class="m-plain m-link" @tap="download(item)">下载</button>
 				<button class="m-plain remove-button" @tap="clean(item)">清理</button>
 			</view>
 			<video class="player" controls v-if="playing === item.id" :src="item.url" />
@@ -26,7 +29,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import MPage from "@/components/MPage.uvue";
-import { filesOf, removeMedia, units, type AlbumItem } from "@/api/album";
+import { download, filesOf, removeMedia, units, type AlbumItem } from "@/api/album";
 import { request } from "@/.cool";
 import { errorMessage } from "@/utils/error";
 const error = ref(""),
@@ -115,6 +118,14 @@ onLoad((o) => {
 	width: 62px;
 	height: 62px;
 	border-radius: 10px;
+}
+.video-tile {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--m-deep);
+	color: white;
+	flex-shrink: 0;
 }
 .player {
 	width: 100%;

@@ -5,7 +5,8 @@
 			<MediaPicker
 				v-model="files"
 				:disabled="busy"
-				hint="每次最多 9 项，单张照片不超过 20 MB，单段视频不超过 60 秒、100 MB。"
+				:full="storageFull(space)"
+				hint="每次最多 9 项，单张照片不超过 20 MB，视频按原文件上传，每段不超过 60 秒、100 MB。"
 			/>
 			<picker
 				mode="date"
@@ -28,7 +29,7 @@
 			></view
 		>
 		<view class="m-error" v-if="message">{{ message }}</view>
-		<button class="m-button full" :disabled="busy || !files.length" @tap="save">
+		<button class="m-button full" :disabled="busy || !files.length || storageFull(space)" @tap="save">
 			{{ busy ? "上传中…" : "确认上传 " + files.length + " 项" }}
 		</button>
 	</MPage>
@@ -38,6 +39,7 @@ import { computed, ref } from "vue";
 import {
 	type Media,
 	type Space,
+	storageFull,
 	uploadMedia,
 	cancelMedia,
 	addMedia,

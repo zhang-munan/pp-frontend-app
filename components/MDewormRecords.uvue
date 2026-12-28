@@ -124,7 +124,7 @@ function preview(urls: string[], current: number) {
 	height: 47px;
 	flex-shrink: 0;
 	border-radius: 50%;
-	background: #e9f7ef;
+	background: var(--m-soft);
 }
 .reminder-name {
 	font-size: 15px;
@@ -145,7 +145,7 @@ function preview(urls: string[], current: number) {
 	font-weight: 650;
 	line-height: 1.35;
 	white-space: nowrap;
-	color: #239d65;
+	color: var(--m-accent);
 }
 .reminder-unset {
 	font-size: 14px;
@@ -194,7 +194,7 @@ function preview(urls: string[], current: number) {
 	top: 21px;
 	bottom: -34px;
 	width: 1.5px;
-	background: #dbece3;
+	background: var(--m-line);
 }
 .deworm-entry-dot {
 	position: absolute;
@@ -205,7 +205,7 @@ function preview(urls: string[], current: number) {
 	height: 13px;
 	border: 1px solid white;
 	border-radius: 50%;
-	background: #3aad75;
+	background: var(--m-primary);
 }
 .deworm-entry-card {
 	position: relative;
@@ -267,8 +267,8 @@ function preview(urls: string[], current: number) {
 	gap: 6px;
 	border-radius: 13px;
 	padding: 6px 8px;
-	background: #e9f7ef;
-	color: #238955;
+	background: var(--m-soft);
+	color: var(--m-accent);
 	font-size: 12px;
 }
 .entry-check {
@@ -278,7 +278,7 @@ function preview(urls: string[], current: number) {
 	align-items: center;
 	justify-content: center;
 	border-radius: 50%;
-	background: #37ab71;
+	background: var(--m-primary);
 }
 .deworm-entry-details {
 	border-top: 1px solid #edf0ec;
@@ -332,9 +332,6 @@ function preview(urls: string[], current: number) {
 .deworm-footer .deworm-add {
 	min-height: 51px;
 	border-radius: 28px;
-	background: #3ca973;
-	border-color: #3ca973;
-	color: #fff;
 	font-size: 17px;
 	gap: 13px;
 }

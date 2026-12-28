@@ -3,7 +3,9 @@
 		<view v-if="error" class="m-error" @tap="load">{{ error }} · 点击重试</view>
 		<template v-if="showCenter && status">
 			<view class="member-card">
-				<view class="member-title">毛与叶 <text class="plus">Plus</text></view>
+				<view class="m-plus-title member-title">
+					<text>毛与叶</text><text class="plus">Plus</text>
+				</view>
 				<view class="plan-name">{{
 					status?.isLifetime
 						? "终身会员"
@@ -37,12 +39,14 @@
 			</view>
 			<view class="m-heading member-section">我的使用额度</view>
 			<view class="quota-cards">
+				<!-- AI 额度暂隐藏（待备案完成后再开启，勿删）
 				<view class="m-card m-row quota-card"
 					><MIcon name="chat" :size="27" /><view
 						><view class="quota-label">AI 问答</view
 						><view class="m-green">不限次数</view></view
 					></view
 				>
+				-->
 				<view class="m-card m-row quota-card"
 					><MIcon name="file" :size="27" /><view
 						><view class="quota-label">宠物与植物档案</view
@@ -88,7 +92,7 @@
 				<view class="m-sub">记录毛孩子和绿植的每一天</view>
 			</view>
 			<template v-for="(item, i) in benefits" :key="item.title">
-				<view v-if="i === 2" class="m-card benefit storage-benefit">
+				<view v-if="item.key === 'storage' && freeMB > 0" class="m-card benefit storage-benefit">
 					<view class="benefit-icon"><view class="space-cloud">☁</view></view>
 					<view class="m-grow"
 						><view class="benefit-title"
@@ -99,9 +103,9 @@
 							{{ units((products[0]?.freeMB || freeMB) * 1000000) }}</view
 						></view
 					>
-					<button class="m-plain buy-space" @tap="expand">单独扩容 ›</button>
+					<button v-if="!status?.isLifetime && selected?.planType !== 2" class="m-plain buy-space" @tap="expand">单独扩容 ›</button>
 				</view>
-				<view class="m-card benefit">
+				<view v-else class="m-card benefit">
 					<view class="benefit-icon"><MIcon :name="item.icon" :size="21" /></view>
 					<view class="m-grow"
 						><view class="benefit-title">{{ item.title }}</view
@@ -126,7 +130,7 @@
 						<text v-if="p.payAmount < p.sellPrice" class="strike"
 							>¥{{ shortYuan(p.sellPrice) }}</text
 						><text v-else-if="p.tagContent" class="tag">{{ p.tagContent }}</text>
-						<text class="plan-capacity"
+						<text v-if="p.storageMB > 0" class="plan-capacity"
 							>含 {{ units(p.storageMB * 1000000) }} 空间</text
 						>
 						<view v-if="selectedId === p.id" class="plan-check"
@@ -143,8 +147,10 @@
 						>《毛与叶 Plus 服务协议》</text
 					></view
 				>
-				<view class="m-note buy-note">一次性购买，不自动续费。</view>
-				<button class="m-button full" :disabled="!agreed || !selected" @tap="buy">
+				<view v-if="selected?.planType === 2" class="m-note buy-note">终身卡每个账号限购一张，不与扩容包叠加。</view>
+				<view v-else class="m-note buy-note">一次性购买，不自动续费。</view>
+				<view v-if="packConflict" class="m-amber">请在现有扩容包到期后购买终身卡。</view>
+				<button class="m-button full" :disabled="!agreed || !selected || packConflict" @tap="buy">
 					{{ status?.isPlus ? "立即续费" : "立即开通" }}
 				</button>
 			</template>
@@ -191,13 +197,16 @@ function expand() {
 const recentOrders = ref<OrderInfo[]>([]);
 const showCenter = computed(() => !!status.value?.isPlus && !screen.value);
 const benefits = [
-	{ icon: "chat", title: "无限 AI 问诊与识别", desc: "随时提问，拍照识别，获取专业建议" },
-	{ icon: "file", title: "无限档案数量", desc: "宠物与植物不限数量，完整记录不设上限" },
-	{ icon: "chart", title: "高级健康分析", desc: "体重趋势预测，提供个性化建议" },
-	{ icon: "vaccine", title: "疫苗本图片导出", desc: "一键导出高清图片，便于保存与分享" },
-	{ icon: "crown", title: "专属皮肤与徽章", desc: "完整版年度报告，记录与爱宠的独特旅程" }
+	// AI 权益暂隐藏（待备案完成后再开启，勿删）
+	// { icon: "chat", title: "无限 AI 问诊与识别", desc: "随时提问，拍照识别，获取专业建议" },
+	{ key: "archive", icon: "file", title: "无限档案数量", desc: "宠物与植物不限数量，完整记录不设上限" },
+	{ key: "storage", icon: "file", title: "照片与视频空间", desc: "宠物和植物共用" },
+	{ key: "health", icon: "chart", title: "高级健康分析", desc: "体重趋势预测，提供个性化建议" },
+	{ key: "vaccine", icon: "vaccine", title: "疫苗本图片导出", desc: "一键导出高清图片，便于保存与分享" },
+	{ key: "skin", icon: "crown", title: "专属皮肤与徽章", desc: "完整版年度报告，记录与爱宠的独特旅程" }
 ];
 const selected = computed(() => products.value.find((p) => p.id === selectedId.value));
+const packConflict = computed(() => selected.value?.planType === 2 && !!space.value?.extraMB);
 const included = computed(() => {
 	const current = space.value?.base.mb || status.value?.storage?.mb;
 	const mb =
@@ -210,9 +219,10 @@ function openAgreement() {
 	open("legal-document", "type=plus_agreement");
 }
 function buy() {
-	if (!selected.value || !agreed.value) return;
+	if (!selected.value || !agreed.value || packConflict.value) return;
 	if (!requireLogin()) return;
-	open("member-pay", `productId=${selected.value.id}&version=${selected.value.version}`);
+	const { id, version } = selected.value;
+	open("member-pay", `productId=${id}` + (version ? `&version=${version}` : ""));
 }
 async function load() {
 	error.value = "";
@@ -240,7 +250,7 @@ async function load() {
 				return true;
 			});
 		status.value = s;
-		space.value = s?.isPlus ? await summary().catch(() => null) : null;
+		space.value = s ? await summary().catch(() => null) : null;
 		if (showCenter.value) {
 			const orders = await orderList(1, 10).catch(() => null);
 			recentOrders.value = (orders?.list || [])
@@ -278,18 +288,18 @@ onShow(async () => {
 	padding: 7px 9px;
 	font-size: 12px;
 	border-radius: 18px;
-	color: #1c935f;
-	background: #e7f7ee;
+	color: var(--m-accent);
+	background: var(--m-soft);
 	flex-shrink: 0;
 }
 .plan-capacity {
 	font-size: 11px;
-	color: #1a9563;
+	color: var(--m-accent);
 	font-weight: 600;
 }
 .space-cloud {
 	font-size: 23px;
-	color: #2fa572;
+	color: var(--m-accent);
 }
 .plus-hero {
 	display: flex;
@@ -323,7 +333,7 @@ onShow(async () => {
 	height: 40px;
 	flex-shrink: 0;
 	border-radius: 50%;
-	background: #eaf5ef;
+	background: var(--m-soft);
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -354,8 +364,8 @@ onShow(async () => {
 	background: #fff;
 }
 .price.selected {
-	border-color: #349f74;
-	background: #eff7f1;
+	border-color: var(--m-primary);
+	background: var(--m-tint);
 }
 .price-name {
 	font-size: 13px;
@@ -384,7 +394,7 @@ onShow(async () => {
 	width: 15px;
 	height: 15px;
 	border-radius: 50%;
-	background: #3ba67a;
+	background: var(--m-primary);
 	display: flex;
 	flex-direction: row;
 	align-items: center;
@@ -414,8 +424,8 @@ onShow(async () => {
 	justify-content: center;
 }
 .checkbox.checked {
-	background: #49a781;
-	border-color: #49a781;
+	background: var(--m-primary);
+	border-color: var(--m-primary);
 }
 .member-links {
 	justify-content: center;
@@ -432,6 +442,7 @@ onShow(async () => {
 	min-height: 121px;
 	border-radius: 13px;
 	background: #f2e8d4;
+	box-shadow: inset 0 0 0 1px var(--m-line);
 	overflow: hidden;
 }
 .member-title,
@@ -439,7 +450,7 @@ onShow(async () => {
 .member-card .m-sub {
 	position: relative;
 	z-index: 1;
-	color: #352a20;
+	color: var(--m-ink);
 }
 .member-title {
 	font-size: 22px;

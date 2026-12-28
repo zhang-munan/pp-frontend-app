@@ -599,7 +599,7 @@ onShow(loadQuota);
 }
 .welcome-bubble {
 	padding: 12px 14px;
-	background: #eaf5ed;
+	background: var(--m-soft);
 	border-radius: 16px;
 	font-size: 14px;
 	color: #1e2839;
@@ -638,7 +638,7 @@ onShow(loadQuota);
 	background: #fdefe0;
 }
 .green {
-	background: #e8f4e8;
+	background: var(--m-soft);
 }
 .blue {
 	background: #e5f0fd;
@@ -670,7 +670,7 @@ onShow(loadQuota);
 }
 .history-link {
 	font-size: 11px;
-	color: #339d75;
+	color: var(--m-accent);
 	min-height: 28px;
 	gap: 3px;
 	white-space: nowrap;
@@ -692,9 +692,9 @@ onShow(loadQuota);
 	min-height: 34px;
 	font-size: 11px;
 	border-radius: 20px;
-	background: #eaf5ed;
+	background: var(--m-soft);
 	padding: 0 8px;
-	color: #339d75;
+	color: var(--m-accent);
 	gap: 2px;
 }
 .quota {
@@ -702,7 +702,7 @@ onShow(loadQuota);
 	flex-direction: row;
 	align-items: center;
 	gap: 11px;
-	background: #e9f5ec;
+	background: var(--m-soft);
 	padding: 7px 12px;
 	border-radius: 12px;
 	min-height: 64px;
@@ -730,7 +730,7 @@ onShow(loadQuota);
 }
 .quota-number {
 	font-size: 18px;
-	color: #319b73;
+	color: var(--m-accent);
 	font-weight: 650;
 }
 .footer-spacer {
@@ -745,7 +745,7 @@ onShow(loadQuota);
 	max-width: 480px;
 	box-sizing: border-box;
 	padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-	background: #f8f8f6;
+	background: var(--m-page-bg);
 	z-index: 30;
 }
 .pending-image {
@@ -784,11 +784,11 @@ onShow(loadQuota);
 	width: 39px;
 	height: 39px;
 	min-height: 39px;
-	background: #47a980;
+	background: var(--m-primary);
 	border-radius: 50%;
 }
 .send-button[disabled] {
-	background: #80b9a0;
+	background: var(--m-muted);
 	opacity: 1;
 }
 .send-icon {
@@ -841,7 +841,7 @@ onShow(loadQuota);
 	width: 34px;
 	height: 34px;
 	border-radius: 50%;
-	background: #e1f2e8;
+	background: var(--m-soft);
 }
 .user-avatar {
 	width: 28px;
@@ -878,7 +878,7 @@ onShow(loadQuota);
 	margin-bottom: 6px;
 }
 .user .bubble {
-	background: #b6dfcc;
+	background: var(--m-line);
 }
 .answer-section {
 	gap: 10px;
@@ -892,7 +892,7 @@ onShow(loadQuota);
 	width: 33px;
 	height: 33px;
 	border-radius: 50%;
-	background: #e7f4eb;
+	background: var(--m-soft);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -915,7 +915,7 @@ onShow(loadQuota);
 	margin: 9px 0 17px;
 }
 .follow-actions .m-button {
-	border-color: #91c9ac;
+	border-color: var(--m-muted);
 	border-radius: 20px;
 	min-height: 33px;
 }
